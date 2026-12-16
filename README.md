@@ -1,6 +1,6 @@
 # SkyrimMUD
 
-Action RPG MUD engine inspired by *The Elder Scrolls V: Skyrim*. Players connect over the network, explore a persistent JSON-defined world, and grow stronger by defeating enemies and spending XP on skills.
+Action RPG MUD engine inspired by *The Elder Scrolls V: Skyrim* and the **Skyrim Requiem** overhaul rather than vanilla Skyrim. Players connect over the network, explore a persistent JSON-defined world, and grow stronger by defeating enemies and spending XP on skills.
 
 ## Tech Stack
 
@@ -11,6 +11,7 @@ Action RPG MUD engine inspired by *The Elder Scrolls V: Skyrim*. Players connect
 ## Game Rules
 
 - The world uses six directions: west, east, north, south, up, down.
+- Design follows Skyrim Requiem rather than vanilla Skyrim: dangerous de-leveled encounters, scarce resources and regeneration, meaningful equipment, and Requiem-style perks, adapted for MUD play.
 - All game data is stored as JSON under `Data/`: areas, mobiles, items, player data, configuration, and content.
 - XP is earned by killing mobiles. XP is spent to raise skills, and higher skills cost more XP per increase.
 - Raising skills grants character level(s), as in Skyrim.

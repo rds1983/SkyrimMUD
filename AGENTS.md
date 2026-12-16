@@ -14,6 +14,7 @@ This project is developed by coding agents under developer supervision. Follow t
 - Preserve the six directions: west, east, north, south, up, down.
 - Keep all session and game state mutations on the single main game-loop thread; network threads may only accept connections, queue input, and flush output.
 - Preserve the progression rules: XP comes from killing mobiles; XP is spent to raise skills at increasing cost; raising skills grants character level(s); each level grants one attribute point (health, magicka, or stamina) and one perk point.
+- Base gameplay, balance, combat, economy, perks, and encounter design on Skyrim Requiem rather than vanilla Skyrim, adapted to MUD mechanics; keep Requiem-inspired values in JSON.
 - Keep `README.md` brief. Put lasting documentation in `Documentation/Admin/` or `Documentation/Player/`.
 - Never mark a task finished without explicit developer confirmation.
 
