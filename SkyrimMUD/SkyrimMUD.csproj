@@ -11,8 +11,4 @@
 		<PackageReference Include="NLog" Version="6.2.2" />
 	</ItemGroup>
 
-	<ItemGroup>
-		<Content Include="..\Data\**\*" Link="Data\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-	</ItemGroup>
-
 </Project>

@@ -68,10 +68,11 @@ public class ProgramTests
 	}
 
 	[Fact]
-	public void ResolveDataDirectory_defaults_when_argument_missing()
+	public void ResolveDataDirectory_throws_when_argument_missing()
 	{
-		Assert.Equal(GameDataLoader.DefaultDataDirectory, Program.ResolveDataDirectory([]));
-		Assert.Equal(GameDataLoader.DefaultDataDirectory, Program.ResolveDataDirectory([""]));
+		Assert.Throws<ArgumentException>(() => Program.ResolveDataDirectory([]));
+		Assert.Throws<ArgumentException>(() => Program.ResolveDataDirectory([""]));
+		Assert.Throws<ArgumentException>(() => Program.ResolveDataDirectory(["   "]));
 	}
 
 	private static int GetAvailablePort()

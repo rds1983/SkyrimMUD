@@ -9,6 +9,13 @@ public static class Program
 {
 	public static int Main(string[] args)
 	{
+		ArgumentNullException.ThrowIfNull(args);
+		if (args.Length == 0 || string.IsNullOrWhiteSpace(args[0]))
+		{
+			System.Console.Error.WriteLine("Usage: SkyrimMUD <data-directory>");
+			return 1;
+		}
+
 		Logging.Configure();
 		var logger = LogManager.GetCurrentClassLogger();
 		using var shutdown = new CancellationTokenSource();
@@ -45,10 +52,14 @@ public static class Program
 	public static string ResolveDataDirectory(string[] args)
 	{
 		ArgumentNullException.ThrowIfNull(args);
+		if (args.Length == 0 || string.IsNullOrWhiteSpace(args[0]))
+		{
+			throw new ArgumentException(
+				"A game data directory must be supplied as the first command-line argument.",
+				nameof(args));
+		}
 
-		return args.Length > 0 && !string.IsNullOrWhiteSpace(args[0])
-			? Path.GetFullPath(args[0])
-			: GameDataLoader.DefaultDataDirectory;
+		return Path.GetFullPath(args[0]);
 	}
 
 	public static int Run(ILogger logger, string dataDirectory, CancellationToken cancellationToken)

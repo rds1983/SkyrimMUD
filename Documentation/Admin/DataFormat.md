@@ -1,6 +1,6 @@
 # JSON Game Data
 
-All game configuration and content lives under `Data/` as JSON. During build, the `Data/` folder is copied to the application output directory, and startup loads it from there.
+All game configuration and content lives under the `Data/` folder as JSON. At startup the server loads the data directory supplied as the first command-line argument.
 
 ## Directory Layout
 

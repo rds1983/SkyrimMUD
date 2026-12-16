@@ -14,8 +14,6 @@ public static class GameDataLoader
 		"^[a-z0-9]+(?:-[a-z0-9]+)*$",
 		RegexOptions.CultureInvariant);
 
-	public static string DefaultDataDirectory => Path.Combine(AppContext.BaseDirectory, "Data");
-
 	public static GameData Load(string dataDirectory)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
