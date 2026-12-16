@@ -7,6 +7,8 @@ public sealed class GameData
 {
 	public required string DataDirectory { get; init; }
 
+	public required string ConfigFileUsed { get; init; }
+
 	public required GameConfig Config { get; init; }
 
 	public required IReadOnlyList<Area> Areas { get; init; }

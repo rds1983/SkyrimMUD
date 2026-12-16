@@ -20,6 +20,7 @@ coverage*.json
 *.swp
 *~
 **/launchSettings.json
+**/config.local.json
 
 # Runtime player data
 Data/Accounts/

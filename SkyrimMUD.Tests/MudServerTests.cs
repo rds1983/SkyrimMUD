@@ -243,6 +243,8 @@ public class MudServerTests
 		});
 
 		using var first = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var loginLines = await first.ReadUntilAsync(line => line.Contains("Hero", StringComparison.OrdinalIgnoreCase));
+		Assert.Contains(loginLines, line => line.Contains("Hero", StringComparison.OrdinalIgnoreCase));
 		var firstState = await fixture.WaitForAsync(snapshot =>
 			snapshot.Sessions.Any(entry => entry.Name == "Hero" && entry.CurrentRoomId == 1));
 		Assert.Single(firstState.Sessions, entry => entry.Name == "Hero");

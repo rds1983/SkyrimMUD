@@ -71,6 +71,7 @@ public static class Program
 		var data = GameDataLoader.Load(dataDirectory);
 		GameContext.GameData = data;
 		GameContext.Accounts = new AccountStore(data);
+		logger.Info("Using config file {ConfigFileUsed}.", data.ConfigFileUsed);
 		logger.Info(
 			"Loaded game '{GameName}': {AreaCount} area(s), {RoomCount} room(s) from {DataDirectory}",
 			data.Config.GameName,

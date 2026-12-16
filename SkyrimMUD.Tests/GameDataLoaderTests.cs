@@ -29,6 +29,144 @@ public class GameDataLoaderTests
 	}
 
 	[Fact]
+	public void Load_uses_config_local_overrides_when_present()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.local.json", """
+			{
+				// Local machine overrides
+				"gameName": "Local Game",
+				"server": {
+					"host": "127.0.0.1",
+					"port": 5555,
+				},
+			}
+			""");
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal("Local Game", data.Config.GameName);
+		Assert.Equal("127.0.0.1", data.Config.Server.Host);
+		Assert.Equal(5555, data.Config.Server.Port);
+		Assert.Equal(1, data.Config.StartRoom.Id);
+		Assert.EndsWith("config.local.json", data.ConfigFileUsed);
+	}
+
+	[Fact]
+	public void Load_config_local_keeps_omitted_properties()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", """
+			{
+				"gameName": "Base Game",
+				"startRoomId": 1,
+				"defaultPlayer": "Hero",
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000
+				}
+			}
+			""");
+		dataDirectory.Write("config.local.json", """
+			{
+				"server": {
+					"host": "127.0.0.1",
+					"port": 5555
+				}
+			}
+			""");
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal("Base Game", data.Config.GameName);
+		Assert.Equal("Hero", data.Config.DefaultPlayer?.Name);
+		Assert.Equal(1, data.Config.StartRoom.Id);
+		Assert.Equal(5555, data.Config.Server.Port);
+	}
+
+	[Fact]
+	public void Load_config_local_overrides_properties_case_insensitively()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.local.json", """
+			{
+				"GAMENAME": "Cased Game"
+			}
+			""");
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal("Cased Game", data.Config.GameName);
+	}
+
+	[Fact]
+	public void Load_config_local_replaces_top_level_object_whole()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.local.json", """
+			{
+				"server": {
+					"port": 5555
+				}
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("config.local.json: Invalid JSON:", error);
+		Assert.Contains("host", error, StringComparison.OrdinalIgnoreCase);
+	}
+
+	[Fact]
+	public void Load_config_local_reports_invalid_json()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.local.json", "{ not valid json");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("config.local.json: Invalid JSON:", error);
+	}
+
+	[Fact]
+	public void Load_config_local_rejects_non_object()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.local.json", "[]");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Equal("config.local.json: Expected a JSON object.", error);
+	}
+
+	[Fact]
+	public void Load_config_local_rejects_unknown_properties()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.local.json", """
+			{
+				"unexpected": true
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("config.local.json: Invalid JSON:", error);
+		Assert.Contains("unexpected", error, StringComparison.Ordinal);
+	}
+
+	[Fact]
 	public void Load_valid_data_returns_config_areas_and_room_index()
 	{
 		using var dataDirectory = new TempDataDirectory();
@@ -37,8 +175,10 @@ public class GameDataLoaderTests
 		var data = GameDataLoader.Load(dataDirectory.Root);
 
 		Assert.Equal("Test Game", data.Config.GameName);
+		Assert.Null(data.Config.DefaultPlayer);
 		Assert.Equal("127.0.0.1", data.Config.Server.Host);
 		Assert.Equal(4000, data.Config.Server.Port);
+		Assert.EndsWith("config.json", data.ConfigFileUsed);
 
 		var area = Assert.Single(data.Areas);
 		Assert.Equal("test-area", area.Id);

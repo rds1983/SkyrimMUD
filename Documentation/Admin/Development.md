@@ -27,7 +27,7 @@ dotnet run --project SkyrimMUD/SkyrimMUD.csproj -- Data
 
 The application initializes NLog, validates and loads the JSON game data from the required first command-line argument, starts the TCP server using the host and port from `config.json`, and stays running until Ctrl+C or `SIGTERM`. On shutdown it closes the listener and connected clients cleanly. Invalid or missing game data is logged at `Fatal` level and returns exit code `1`; omitting the data-directory argument prints usage to standard error and returns exit code `1`.
 
-Start the server with the data directory as the first command-line argument; it is required. Local development can use `SkyrimMUD/Properties/launchSettings.json` (ignored by git) to point at the repository-root `Data/` folder. See [JSON game data](DataFormat.md) for the file layout, schema, ID rules, and validation behavior, and [Server protocol](ServerProtocol.md) for the client-facing command protocol.
+Start the server with the data directory as the first command-line argument; it is required. Local development can use `SkyrimMUD/Properties/launchSettings.json` (ignored by git) to point at the repository-root `Data/` folder. Machine-local configuration overrides belong in `Data/config.local.json`, which is also git-ignored. See [JSON game data](DataFormat.md) for the file layout, schema, ID rules, and validation behavior, and [Server protocol](ServerProtocol.md) for the client-facing command protocol.
 
 ## Game Context
 

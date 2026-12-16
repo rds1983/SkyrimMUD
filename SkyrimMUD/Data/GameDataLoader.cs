@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using SkyrimMUD.Configuration;
 using SkyrimMUD.World;
@@ -8,6 +9,7 @@ namespace SkyrimMUD.Data;
 public static class GameDataLoader
 {
 	public const string ConfigFileName = "config.json";
+	public const string LocalConfigFileName = "config.local.json";
 	public const string AreasDirectoryRelativePath = "world/areas";
 
 	private static readonly Regex IdPattern = new(
@@ -26,7 +28,7 @@ public static class GameDataLoader
 
 		var errors = new List<string>();
 
-		var objects = LoadObjects(root, errors);
+		var objects = LoadObjects(root, errors, out var configFileUsed);
 		if (objects is null || errors.Count > 0)
 		{
 			throw new GameDataLoadException(errors);
@@ -41,15 +43,16 @@ public static class GameDataLoader
 		return new GameData
 		{
 			DataDirectory = root,
+			ConfigFileUsed = configFileUsed,
 			Config = objects.Config,
 			Areas = objects.Areas.Select(loadedArea => loadedArea.Area).ToArray(),
 			Rooms = objects.Rooms
 		};
 	}
 
-	private static LoadedObjects? LoadObjects(string root, List<string> errors)
+	private static LoadedObjects? LoadObjects(string root, List<string> errors, out string configFileUsed)
 	{
-		var config = LoadConfig(root, errors);
+		var config = LoadConfig(root, errors, out var configDisplayPath, out configFileUsed);
 		var areas = LoadAreas(root, errors, out var rooms);
 		if (config is null)
 		{
@@ -59,21 +62,49 @@ public static class GameDataLoader
 		return new LoadedObjects
 		{
 			Config = config,
+			ConfigDisplayPath = configDisplayPath,
 			Areas = areas,
 			Rooms = rooms
 		};
 	}
 
-	private static GameConfig? LoadConfig(string root, List<string> errors)
+	private static GameConfig? LoadConfig(
+		string root,
+		List<string> errors,
+		out string displayPath,
+		out string configFileUsed)
 	{
-		var path = Path.Combine(root, ConfigFileName);
-		if (!File.Exists(path))
+		var basePath = Path.Combine(root, ConfigFileName);
+		displayPath = ConfigFileName;
+		configFileUsed = basePath;
+		if (!File.Exists(basePath))
 		{
 			errors.Add($"{ConfigFileName}: File not found.");
 			return null;
 		}
 
-		var config = Deserialize<GameConfig>(path, ConfigFileName, errors);
+		var baseObject = ReadConfigObject(basePath, ConfigFileName, errors);
+		if (baseObject is null)
+		{
+			return null;
+		}
+
+		var localPath = Path.Combine(root, LocalConfigFileName);
+		var configObject = baseObject;
+		if (File.Exists(localPath))
+		{
+			var localObject = ReadConfigObject(localPath, LocalConfigFileName, errors);
+			if (localObject is null)
+			{
+				return null;
+			}
+
+			MergeConfigObject(baseObject, localObject);
+			displayPath = LocalConfigFileName;
+			configFileUsed = localPath;
+		}
+
+		var config = DeserializeConfigObject<GameConfig>(configObject, displayPath, errors);
 		if (config is null)
 		{
 			return null;
@@ -81,33 +112,105 @@ public static class GameDataLoader
 
 		if (string.IsNullOrWhiteSpace(config.GameName))
 		{
-			errors.Add($"{ConfigFileName}: gameName is required and cannot be blank.");
+			errors.Add($"{displayPath}: gameName is required and cannot be blank.");
 		}
 
 		if (config.StartRoom is null || config.StartRoom.Id <= 0)
 		{
 			var roomId = config.StartRoom?.Id ?? 0;
-			errors.Add($"{ConfigFileName}: startRoomId must be a positive room id (got {roomId}).");
+			errors.Add($"{displayPath}: startRoomId must be a positive room id (got {roomId}).");
 		}
 
 		if (config.Server is null)
 		{
-			errors.Add($"{ConfigFileName}: server is required.");
+			errors.Add($"{displayPath}: server is required.");
 		}
 		else
 		{
 			if (string.IsNullOrWhiteSpace(config.Server.Host))
 			{
-				errors.Add($"{ConfigFileName}: server.host is required and cannot be blank.");
+				errors.Add($"{displayPath}: server.host is required and cannot be blank.");
 			}
 
 			if (config.Server.Port is < 1 or > 65535)
 			{
-				errors.Add($"{ConfigFileName}: server.port must be between 1 and 65535 (got {config.Server.Port}).");
+				errors.Add($"{displayPath}: server.port must be between 1 and 65535 (got {config.Server.Port}).");
 			}
 		}
 
 		return config;
+	}
+
+	private static JsonObject? ReadConfigObject(string path, string displayPath, List<string> errors)
+	{
+		string json;
+		try
+		{
+			json = File.ReadAllText(path);
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			errors.Add($"{displayPath}: Could not read file: {exception.Message}");
+			return null;
+		}
+
+		try
+		{
+			var node = JsonNode.Parse(
+				json,
+				documentOptions: new JsonDocumentOptions
+				{
+					CommentHandling = JsonCommentHandling.Skip,
+					AllowTrailingCommas = true
+				});
+			if (node is not JsonObject obj)
+			{
+				errors.Add($"{displayPath}: Expected a JSON object.");
+				return null;
+			}
+
+			return obj;
+		}
+		catch (JsonException exception)
+		{
+			errors.Add($"{displayPath}: Invalid JSON: {exception.Message}");
+			return null;
+		}
+	}
+
+	private static void MergeConfigObject(JsonObject target, JsonObject overrides)
+	{
+		foreach (var property in overrides)
+		{
+			var existingKey = target
+				.Select(pair => pair.Key)
+				.FirstOrDefault(key => string.Equals(key, property.Key, StringComparison.OrdinalIgnoreCase));
+			if (existingKey is not null)
+			{
+				target.Remove(existingKey);
+			}
+
+			target[property.Key] = property.Value?.DeepClone();
+		}
+	}
+
+	private static T? DeserializeConfigObject<T>(JsonObject obj, string displayPath, List<string> errors)
+	{
+		try
+		{
+			var value = JsonSerializer.Deserialize<T>(obj.ToJsonString(), JsonDefaults.Options);
+			if (value is null)
+			{
+				errors.Add($"{displayPath}: Expected a JSON object.");
+			}
+
+			return value;
+		}
+		catch (JsonException exception)
+		{
+			errors.Add($"{displayPath}: Invalid JSON: {exception.Message}");
+			return default;
+		}
 	}
 
 	private static List<LoadedArea> LoadAreas(
@@ -288,11 +391,11 @@ public static class GameDataLoader
 		var config = objects.Config;
 		if (config.StartRoom is null)
 		{
-			errors.Add($"{ConfigFileName}: startRoomId must be a positive room id (got 0).");
+			errors.Add($"{objects.ConfigDisplayPath}: startRoomId must be a positive room id (got 0).");
 		}
 		else if (!objects.Rooms.TryGetValue(config.StartRoom.Id, out var startRoom))
 		{
-			errors.Add($"{ConfigFileName}: startRoomId {config.StartRoom.Id} does not match any room.");
+			errors.Add($"{objects.ConfigDisplayPath}: startRoomId {config.StartRoom.Id} does not match any room.");
 		}
 		else
 		{
@@ -381,6 +484,8 @@ public static class GameDataLoader
 	private sealed class LoadedObjects
 	{
 		public required GameConfig Config { get; init; }
+
+		public required string ConfigDisplayPath { get; init; }
 
 		public required List<LoadedArea> Areas { get; init; }
 

@@ -36,6 +36,7 @@ public class ProgramTests
 		var logs = target.Snapshot();
 		Assert.Contains(logs, entry => entry.Contains("SkyrimMUD starting", StringComparison.Ordinal));
 		Assert.Contains(logs, entry => entry.Contains("Loaded game 'Test Game': 1 area(s), 7 room(s)", StringComparison.Ordinal));
+		Assert.Contains(logs, entry => entry.Contains("Using config file", StringComparison.Ordinal));
 		Assert.Contains(logs, entry => entry.Contains($"Server listening on 127.0.0.1:{port}", StringComparison.Ordinal));
 		Assert.Contains(logs, entry => entry.Contains("Server stopped", StringComparison.Ordinal));
 		Assert.Contains(logs, entry => entry.Contains("SkyrimMUD stopped", StringComparison.Ordinal));

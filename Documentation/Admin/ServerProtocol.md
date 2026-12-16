@@ -1,6 +1,6 @@
 # Server Protocol
 
-The server accepts TCP connections on the host and port configured in `Data/config.json` (`server.host` and `server.port`). The current implementation is a minimal plain-text protocol.
+The server accepts TCP connections on the host and port configured in `Data/config.json` (`server.host` and `server.port`), with any `config.local.json` override applied. The current implementation is a minimal plain-text protocol.
 
 ## Framing
 
@@ -12,7 +12,7 @@ The server accepts TCP connections on the host and port configured in `Data/conf
 
 ## Authentication and Character Selection
 
-When a connection is accepted, the server shows the welcome menu unless `defaultPlayer` in `config.json` names an existing character and no active session has an account or character logged in. In that case the first connection enters the world directly as that character. If the configured character cannot be found at startup, a warning is logged and normal login is used.
+When a connection is accepted, the server shows the welcome menu unless `defaultPlayer` in the active config (`config.json` with any `config.local.json` override) names an existing character and no active session has an account or character logged in. In that case the first connection enters the world directly as that character and receives a notice that the default-player auto-login was used before the room view. If the configured character cannot be found at startup, a warning is logged and normal login is used.
 
 The welcome menu accepts:
 

@@ -272,6 +272,7 @@ public sealed class MudServer
 			: Data.Config.StartRoom;
 		_logger.Info("Auto-playing default player {Player}.", player.Name);
 		session.StartLogging(account, player);
+		session.SendLine("[gray]Auto-login as " + player.Name + " (DefaultPlayer).[/gray]");
 		session.SetHandler(new GameHandler(session));
 	}
 

@@ -7,6 +7,7 @@ All game configuration and content lives under the `Data/` folder as JSON. At st
 ```text
 Data/
 	config.json
+	config.local.json
 	world/
 		areas/
 			starter-area.json
@@ -14,6 +15,7 @@ Data/
 ```
 
 - `config.json` contains game and server configuration.
+- `config.local.json` is an optional, git-ignored local override for `config.json`.
 - `world/areas/` contains one area per top-level `.json` file. At least one area file is required.
 
 ## Serializer Conventions
@@ -40,7 +42,6 @@ Data/
 {
 	"gameName": "SkyrimMUD",
 	"startRoomId": 1,
-	"defaultPlayer": null,
 	"server": {
 		"host": "0.0.0.0",
 		"port": 4000
@@ -52,10 +53,14 @@ Rules:
 
 - `gameName`: required, cannot be blank.
 - `startRoomId`: required positive room ID; must match a room in the loaded world.
-- `defaultPlayer`: optional character name or `null`. When set and no active session has an account or character logged in, a newly accepted connection enters the world directly as that character. If the name does not match a loaded character, startup logs a warning and normal login is used. Blank values are treated as `null`.
+- `defaultPlayer`: optional character name. When present and no active session has an account or character logged in, a newly accepted connection enters the world directly as that character. If the name does not match a loaded character, startup logs a warning and normal login is used. Omit this property when not needed.
 - `server`: required object.
 - `server.host`: required; must be an IP address or `localhost`.
 - `server.port`: required integer from `1` to `65535`.
+
+### Local config overrides
+
+If `config.local.json` exists in the data directory, it is loaded on top of `config.json`: each top-level property it defines replaces the base property of the same name (case-insensitively), while properties it omits keep their `config.json` values. Because top-level properties are replaced whole, a `server` override must include both `host` and `port`. The file is git-ignored for machine-local settings, and the server logs which config file supplied the final values.
 
 ## Areas: `world/areas/*.json`
 
@@ -132,9 +137,9 @@ Accounts/
 
 `SkyrimMUD/Data/GameDataLoader.cs` loads data in two phases.
 
-1. **Object loading.** It deserializes `config.json` and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID. Structural validation checks config fields, area IDs and room ID ranges, room IDs, names, descriptions, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
+1. **Object loading.** It deserializes `config.json` (with `config.local.json` overlaid when present) and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID. Structural validation checks config fields, area IDs and room ID ranges, room IDs, names, descriptions, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
 2. **Reference resolution.** The starting room and every room exit are resolved to the canonical `Room` objects loaded in phase 1. Unknown start room IDs, unknown exit targets, non-positive exit destinations, self-exits, and exits to rooms outside the loaded world are reported as errors. Loading fails if any reference cannot be resolved.
 
 `GameDataLoadException` exposes each collected error through `Errors` and includes them in the exception message.
 
-On startup, the application loads a game data directory — the `Data/` folder next to the executable by default, or the path supplied as the first command-line argument — logs the game name, area count, room count, and account count, starts the TCP server, and keeps running until Ctrl+C or `SIGTERM`. Invalid data is logged at `Fatal` level and returns exit code `1`.
+On startup, the application loads the game data directory supplied as the required first command-line argument, logs the config file used, the game name, area count, room count, and account count, starts the TCP server, and keeps running until Ctrl+C or `SIGTERM`. Invalid data is logged at `Fatal` level and returns exit code `1`.
