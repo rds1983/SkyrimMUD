@@ -8,6 +8,7 @@ The server accepts TCP connections on the host and port configured in `Data/conf
 - Input lines may end with `\n` or `\r\n`; output lines use `\r\n`.
 - Backspace (`8`) and delete (`127`) remove the last byte from the current input line.
 - Lines are processed on the server's game-loop pulse; input arriving between pulses is queued.
+- Game output uses internal rich-text markup such as `[red]text[/red]`. It is rendered to ANSI SGR color codes before sending, or tags are stripped when color is disabled.
 
 ## Session Start
 
@@ -21,6 +22,7 @@ When a connection is accepted, the server assigns a temporary session name (`Tra
 | `west`, `east`, `north`, `south`, `up`, `down` | `w`, `e`, `n`, `s`, `u`, `d` | Moves through the named exit if present. |
 | `say <message>` | | Sends a message to other characters in the same room. |
 | `help` | `h`, `?` | Lists available commands. |
+| `color` | `colour` | Toggles ANSI color output for the session. |
 | `quit` | `logout` | Ends the session and closes the connection. Must be typed in full. |
 
 Command matching is case-insensitive. Exact aliases take priority. Otherwise a unique prefix of one or more letters selects a command, for example `nor` for north, `lo` for look, and `sa` for say. Ambiguous prefixes are rejected. Direction commands accept prefixes of the six directions. Unknown directions and exits that are not present leave the character in the current room and return an error response.
@@ -34,4 +36,4 @@ Command matching is case-insensitive. Exact aliases take priority. Otherwise a u
 
 ## Future Refinement
 
-Protocol limits, idle timeouts, rate limiting, prompts, and colored/Telnet output are not yet implemented; they are planned for later server refinement tasks.
+Protocol limits, idle timeouts, rate limiting, prompts, and Telnet negotiation are not yet implemented; they are planned for later server refinement tasks.

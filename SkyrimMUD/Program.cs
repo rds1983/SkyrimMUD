@@ -18,7 +18,7 @@ public static class Program
 			eventArgs.Cancel = true;
 			shutdown.Cancel();
 		};
-		Console.CancelKeyPress += cancelHandler;
+		System.Console.CancelKeyPress += cancelHandler;
 
 		using var sigTerm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
 		{
@@ -37,7 +37,7 @@ public static class Program
 		}
 		finally
 		{
-			Console.CancelKeyPress -= cancelHandler;
+			System.Console.CancelKeyPress -= cancelHandler;
 			LogManager.Shutdown();
 		}
 	}

@@ -12,13 +12,13 @@ internal static class Movement
 
 		if (!from.Exits.TryGetValue(direction, out var destination))
 		{
-			context.WriteLine($"You cannot go {outwardKey} from here.");
+			context.WriteLine("[red]You cannot go " + outwardKey + " from here.[/red]");
 			return;
 		}
 
-		context.TellRoom(from, $"{context.Session.Name} leaves {outwardKey}.");
+		context.TellRoom(from, "[gray]" + context.Session.Name + " leaves " + outwardKey + ".[/gray]");
 		context.CurrentRoom = destination;
-		context.TellRoom(destination, $"{context.Session.Name} arrives from the {inwardKey}.");
+		context.TellRoom(destination, "[gray]" + context.Session.Name + " arrives from the " + inwardKey + ".[/gray]");
 		RoomRenderer.Show(context);
 	}
 }

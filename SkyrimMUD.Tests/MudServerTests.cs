@@ -31,6 +31,7 @@ public class MudServerTests
 		Assert.Contains("Hub", lookOutput);
 		Assert.Contains("A hub room.", lookOutput);
 		Assert.Contains("west", lookOutput);
+		Assert.Contains(lookLines, line => line.Contains('\u001b'));
 		Assert.Contains(secondSession.Name, lookOutput);
 
 		await fixture.ExecuteAsync(first, "say hello there");
@@ -133,6 +134,26 @@ public class MudServerTests
 		var afterQuit = await fixture.WaitForAsync(
 			snapshot => snapshot.ProcessedCommands > beforeQuit && snapshot.Sessions.Count == 0);
 		Assert.Empty(afterQuit.Sessions);
+	}
+
+	[Fact]
+	public async Task Color_command_toggles_ansi_output_and_strips_markup_when_off()
+	{
+		await using var fixture = await MudServerFixture.StartAsync();
+		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 1);
+		await client.ReadUntilAsync(line => line.Contains("west"));
+
+		await fixture.ExecuteAsync(client, "color");
+		await fixture.ExecuteAsync(client, "look");
+		var colorOffLines = await client.ReadUntilAsync(line => line.Contains("west"));
+		Assert.DoesNotContain(colorOffLines, line => line.Contains('\u001b'));
+		Assert.DoesNotContain(colorOffLines, line => line.Contains("[bold"));
+
+		await fixture.ExecuteAsync(client, "color");
+		await fixture.ExecuteAsync(client, "look");
+		var colorOnLines = await client.ReadUntilAsync(line => line.Contains("west"));
+		Assert.Contains(colorOnLines, line => line.Contains('\u001b'));
 	}
 
 	private static int RoomOf(ServerSnapshot snapshot, int travelerNumber)

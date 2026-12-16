@@ -133,8 +133,8 @@ public sealed class MudServer
 			var session = new ClientSession(connection, version, $"Traveler {version}", _data.Config.StartRoom);
 			_sessions.Add(session);
 			_logger.Info("Client {Traveler} connected from {RemoteEndPoint}", session.Name, remoteEndPoint);
-			connection.SendLine($"Welcome to {_data.Config.GameName}, {session.Name}.");
-			connection.SendLine("Type 'look' to see your surroundings, or 'help' for commands.");
+			connection.SendLine("[boldcyan]Welcome to " + _data.Config.GameName + ", " + session.Name + ".[/boldcyan]");
+			connection.SendLine("[gray]Type 'look' to see your surroundings, or 'help' for commands.[/gray]");
 			RoomRenderer.Show(
 				connection,
 				session.CurrentRoom,
@@ -175,7 +175,7 @@ public sealed class MudServer
 		var input = line.Trim();
 		if (input.Length == 0)
 		{
-			session.Connection.SendLine("Please enter a command.");
+			session.Connection.SendLine("[red]Please enter a command.[/red]");
 			return;
 		}
 
@@ -186,7 +186,7 @@ public sealed class MudServer
 		if (resolution.IsAmbiguous)
 		{
 			var options = string.Join(", ", resolution.Ambiguous.Select(candidate => candidate.Names.First()));
-			session.Connection.SendLine($"Which command? '{command}' is ambiguous: {options}.");
+			session.Connection.SendLine("[red]Which command? '" + command + "' is ambiguous: " + options + ".[/red]");
 			return;
 		}
 
@@ -197,18 +197,18 @@ public sealed class MudServer
 			if (exactOnly.Count > 0)
 			{
 				var names = string.Join(", ", exactOnly.Select(candidate => candidate.Names.First()));
-				session.Connection.SendLine($"Unknown command. Did you mean '{names}'? Type it in full.");
+				session.Connection.SendLine("[red]Unknown command. Did you mean '" + names + "'? Type it in full.[/red]");
 			}
 			else
 			{
-				session.Connection.SendLine("Unknown command. Type 'help' for a list of commands.");
+				session.Connection.SendLine("[red]Unknown command. Type 'help' for a list of commands.[/red]");
 			}
 			return;
 		}
 
 		if (resolved.IsTerminating)
 		{
-			session.Connection.SendLine($"Goodbye, {session.Name}.");
+			session.Connection.SendLine("[green]Goodbye, " + session.Name + ".[/green]");
 			session.End();
 			return;
 		}
@@ -232,6 +232,7 @@ public sealed class MudServer
 			new LookCommand(),
 			new MoveCommand(),
 			new SayCommand(),
+			new ColorCommand(),
 			new QuitCommand()
 		};
 		commands.Add(new HelpCommand(commands));

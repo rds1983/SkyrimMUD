@@ -2,6 +2,8 @@ namespace SkyrimMUD.Server;
 
 internal interface IClientConnection : IAsyncDisposable
 {
+	bool SupportsColor { get; set; }
+
 	bool IsConnected { get; }
 
 	string? TryTakeLine();

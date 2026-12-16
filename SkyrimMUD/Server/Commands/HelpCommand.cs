@@ -18,10 +18,10 @@ internal sealed class HelpCommand : BaseCommand
 
 	protected override void ExecuteCore(CommandContext context)
 	{
-		context.WriteLine("Available commands:");
+		context.WriteLine("[boldcyan]Available commands:[/boldcyan]");
 		foreach (var command in _commands.OrderBy(command => command.Usage, StringComparer.Ordinal))
 		{
-			context.WriteLine($"  {command.Usage} - {command.Description}");
+			context.WriteLine("  [cyan]" + command.Usage + "[/cyan] - " + command.Description);
 		}
 	}
 }

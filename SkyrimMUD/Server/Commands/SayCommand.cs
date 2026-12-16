@@ -12,11 +12,14 @@ internal sealed class SayCommand : BaseCommand
 	{
 		if (string.IsNullOrWhiteSpace(context.Argument))
 		{
-			context.WriteLine("Say what?");
+			context.WriteLine("[red]Say what?[/red]");
 			return;
 		}
 
-		context.WriteLine($"You say, '{context.Argument}'");
-		context.TellRoom(context.CurrentRoom, $"{context.Session.Name} says, '{context.Argument}'");
+		var message = "'" + context.Argument + "'";
+		context.TellRoom(
+			context.CurrentRoom,
+			"[boldcyan]" + context.Session.Name + "[/boldcyan] says, [cyan]" + message + "[/cyan]");
+		context.WriteLine("[gray]You say,[/gray] [cyan]" + message + "[/cyan]");
 	}
 }

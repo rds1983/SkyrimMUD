@@ -31,7 +31,7 @@ During build, files under `Data/` are copied to the output directory. See [JSON 
 
 ## Commands
 
-Each game command is implemented as its own class under `SkyrimMUD/Server/Commands/`, derived from `BaseCommand`. `MudServer` resolves the command word through `CommandResolver`, creates a `CommandContext`, and executes the selected command synchronously on the game-loop thread. Shared room rendering and movement behavior live in `RoomRenderer` and `Movement`.
+Each game command is implemented as its own class under `SkyrimMUD/Server/Commands/`, derived from `BaseCommand`. `MudServer` resolves the command word through `CommandResolver`, creates a `CommandContext`, and executes the selected command synchronously on the game-loop thread. Shared room rendering and movement behavior live in `RoomRenderer` and `Movement`. Game text is emitted using internal rich-text markup; the connection renders it to ANSI color codes or strips the tags according to the session's color setting before sending.
 
 ## Server Threading Model
 

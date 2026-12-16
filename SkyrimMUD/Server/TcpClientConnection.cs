@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net.Sockets;
 using System.Text;
+using SkyrimMUD.Console;
 
 namespace SkyrimMUD.Server;
 
@@ -26,6 +27,8 @@ internal sealed class TcpClientConnection : IClientConnection
 		_readTask = Task.Run(PumpInputAsync);
 	}
 
+	public bool SupportsColor { get; set; } = true;
+
 	public bool IsConnected => _connected;
 
 	public string? TryTakeLine()
@@ -35,17 +38,19 @@ internal sealed class TcpClientConnection : IClientConnection
 
 	public void Send(string text)
 	{
+		var rendered = RichText.Render(text, SupportsColor);
 		lock (_outputLock)
 		{
-			_output.Append(text);
+			_output.Append(rendered);
 		}
 	}
 
 	public void SendLine(string text)
 	{
+		var rendered = RichText.Render(text, SupportsColor);
 		lock (_outputLock)
 		{
-			_output.Append(text).Append('\n');
+			_output.Append(rendered).Append('\n');
 		}
 	}
 
