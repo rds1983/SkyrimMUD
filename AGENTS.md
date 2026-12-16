@@ -1,0 +1,83 @@
+# Agent Workflow
+
+This project is developed by coding agents under developer supervision. Follow this workflow exactly for every task.
+
+## Standing Rules
+
+- Read `README.md`, `AGENTS.md`, `TASKS.md`, and the documentation relevant to the task before changing anything.
+- Check `git status` before starting work and do not overwrite or discard unrelated changes.
+- Use C#/.NET 10, NLog, and xUnit.
+- Game data and configuration must be JSON under `Data/`; do not hardcode content that belongs in data.
+- Preserve the six directions: west, east, north, south, up, down.
+- Preserve the progression rules: XP comes from killing mobiles; XP is spent to raise skills at increasing cost; raising skills grants character level(s); each level grants one attribute point (health, magicka, or stamina) and one perk point.
+- Keep `README.md` brief. Put lasting documentation in `Documentation/Admin/` or `Documentation/Player/`.
+- Never mark a task finished without explicit developer confirmation.
+
+## Task Cycle
+
+### 1. Select the task
+
+Read `TASKS.md` and choose the first open `[ ]` task in order unless the developer explicitly directs you to another task. If any task is `[~]` (awaiting confirmation), address that task or wait for feedback instead of starting a new one, unless the developer says otherwise. Read the task's acceptance criteria and inspect the relevant code, data, and documentation.
+
+Before starting implementation, change the chosen task from `[ ]` to `[~]`.
+
+### 2. Implement the task
+
+Implement only what the task requires while satisfying its acceptance criteria. Follow existing architecture and conventions, keep changes focused, and update data models, loaders, validation, and examples together. If implementation reveals that the task is too large or blocked, report that to the developer before silently expanding scope.
+
+### 3. Test thoroughly
+
+Testing is part of the task, not an optional follow-up.
+
+- Add or update xUnit tests in `SkyrimMUD.Tests/` for every new behavior and important failure path.
+- Run `dotnet build SkyrimMUD.slnx` and `dotnet test SkyrimMUD.slnx`; fix all failures and build errors before continuing.
+- Test negative cases, boundary conditions, invalid JSON/data, and persistence round trips where relevant.
+- For server or client-facing changes, run an end-to-end smoke test against a real server process and stop the server when finished.
+- Confirm each acceptance criterion explicitly rather than assuming it passes.
+- Report the exact verification performed and its results.
+
+### 4. Update documentation
+
+Update the docs affected by the change before requesting confirmation:
+
+- Player-facing changes go in `Documentation/Player/`.
+- Administration, configuration, data schemas, commands, operations, and server protocol go in `Documentation/Admin/`.
+- Update `README.md` only when essential, and keep it brief.
+- Keep examples and documented commands aligned with the implementation.
+
+### 5. Ask the developer
+
+Summarize what changed, what was tested, what documentation was updated, and any remaining concerns. Then ask explicitly whether the task is finished, for example: "Is T004 finished?"
+
+Leave the task marked `[~]`. Do not mark it `[x]`, commit, or push yet. If the developer requests changes, make them, re-run the relevant tests, update docs, and ask for confirmation again.
+
+### 6. After explicit confirmation
+
+Only after the developer explicitly confirms the task is finished:
+
+1. Mark the task `[x]` in `TASKS.md`.
+2. Review `TASKS.md` and reorganize the remaining tasks as needed: add discovered work, split oversized tasks, remove obsolete tasks, and improve ordering while preserving the project goal and required features.
+3. Review `git status` and `git diff` to ensure only intended changes are included.
+4. Commit the task with a concise message such as `Txxx: short summary`, ending with:
+
+   ```text
+   Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
+   ```
+
+   Use a heredoc for the commit message so formatting is preserved.
+5. Push the commit to the current branch. If pushing is impossible (no remote, authentication failure, etc.), report the exact reason instead of claiming success.
+
+## Testing Expectations
+
+- Unit tests belong in `SkyrimMUD.Tests/` and must be deterministic; do not depend on external services or wall-clock timing.
+- JSON loading/validation tests must cover both valid and malformed data.
+- Progression tests must verify XP costs, level gains, attribute/perk points, caps, and atomic failure behavior.
+- Server tests must exercise real connections where practical and clean up listeners, clients, tasks, and temporary data.
+- Persistence tests must use isolated temporary directories and verify full round trips.
+- Never leave background server processes or occupied ports behind after testing.
+
+## Documentation Expectations
+
+- `Documentation/Player/` explains how to connect and play: commands, progression, combat, resources, inventory, magic, guilds, shops, quests, and world reference.
+- `Documentation/Admin/` explains how to build, configure, run, operate, back up, and troubleshoot the server, plus the protocol, JSON data schemas, content authoring, and admin commands.
+- Documentation must describe implemented behavior, not planned behavior, unless clearly labeled as planned.

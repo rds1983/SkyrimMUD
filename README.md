@@ -1,0 +1,38 @@
+# SkyrimMUD
+
+Action RPG MUD engine inspired by *The Elder Scrolls V: Skyrim*. Players connect over the network, explore a persistent JSON-defined world, and grow stronger by defeating enemies and spending XP on skills.
+
+## Tech Stack
+
+- C# / .NET 10
+- NLog
+- xUnit
+
+## Game Rules
+
+- The world uses six directions: west, east, north, south, up, down.
+- All game data is stored as JSON under `Data/`: areas, mobiles, items, player data, configuration, and content.
+- XP is earned by killing mobiles. XP is spent to raise skills, and higher skills cost more XP per increase.
+- Raising skills grants character level(s), as in Skyrim.
+- Each character level grants one attribute point for health, magicka, or stamina and one perk point.
+- The world contains at least 10 areas, including a level/hub area with guilds and shops.
+
+## Project Layout
+
+| Path | Purpose |
+| --- | --- |
+| `SkyrimMUD.slnx` | Solution |
+| `SkyrimMUD/` | Game engine, server, and `SkyrimMUD.csproj` |
+| `SkyrimMUD.Tests/` | xUnit tests |
+| `Data/` | JSON configuration and game data |
+| `Documentation/Admin/` | Administration and operations documentation |
+| `Documentation/Player/` | Player-facing documentation |
+| `TASKS.md` | Roadmap and task tracking |
+| `AGENTS.md` | Agent development workflow |
+
+## Documentation
+
+- Roadmap: [TASKS.md](TASKS.md)
+- Agent workflow: [AGENTS.md](AGENTS.md)
+- Admin documentation: `Documentation/Admin/`
+- Player documentation: `Documentation/Player/`
