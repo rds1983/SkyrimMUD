@@ -17,7 +17,7 @@ dotnet build SkyrimMUD.slnx
 dotnet test SkyrimMUD.slnx
 ```
 
-Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration, two-phase game-data loading and reference resolution, direction parsing, server binding, and real TCP server integration using temporary data directories. Server tests assert game state and behavior through published snapshots rather than verbatim reply text.
+Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration, two-phase game-data loading and reference resolution, account and character JSON persistence, direction parsing, server binding, and real TCP server integration using temporary data directories. Server tests assert game state and behavior through published snapshots rather than verbatim reply text.
 
 ## Run
 
@@ -25,13 +25,23 @@ Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration, two-
 dotnet run --project SkyrimMUD/SkyrimMUD.csproj
 ```
 
-The application initializes NLog, validates and loads the JSON game data from the `Data/` folder in the output directory, starts the TCP server using the host and port from `config.json`, and stays running until Ctrl+C or `SIGTERM`. On shutdown it closes the listener and connected clients cleanly. Invalid or missing game data is logged at `Fatal` level and returns exit code `1`.
+The application initializes NLog, validates and loads the JSON game data, starts the TCP server using the host and port from `config.json`, and stays running until Ctrl+C or `SIGTERM`. On shutdown it closes the listener and connected clients cleanly. Invalid or missing game data is logged at `Fatal` level and returns exit code `1`.
 
-During build, files under `Data/` are copied to the output directory. See [JSON game data](DataFormat.md) for the file layout, schema, ID rules, and validation behavior, and [Server protocol](ServerProtocol.md) for the client-facing command protocol.
+By default the game data directory is the `Data/` folder in the output directory. Pass a path as the first command-line argument to override it, for example:
+
+```text
+dotnet run --project SkyrimMUD/SkyrimMUD.csproj -- Data
+```
+
+During build, files under `Data/` are copied to the output directory. Local development can use `SkyrimMUD/Properties/launchSettings.json` (ignored by git) to point at the repository-root `Data/` folder. See [JSON game data](DataFormat.md) for the file layout, schema, ID rules, and validation behavior, and [Server protocol](ServerProtocol.md) for the client-facing command protocol.
+
+## Game Context
+
+`SkyrimMUD/GameContext.cs` is a static singleton holder modeled on AbarimMUD2's `GameContext`. It exposes the loaded `GameData`, the `AccountStore`, and the active `MudServer`. Startup sets `GameContext.GameData` and `GameContext.Accounts` before constructing `MudServer`, and `MudServer` registers itself as `GameContext.Server`. Sessions, handlers, and commands read these singletons from `GameContext` instead of receiving them as constructor parameters.
 
 ## Commands
 
-Each game command is implemented as its own class under `SkyrimMUD/Server/Commands/`, derived from `BaseCommand`. `MudServer` resolves the command word through `CommandResolver`, creates a `CommandContext`, and executes the selected command synchronously on the game-loop thread. Shared room rendering and movement behavior live in `RoomRenderer` and `Movement`. Game text is emitted using internal rich-text markup; the connection renders it to ANSI color codes or strips the tags according to the session's color setting before sending.
+Each game command is implemented as its own class under `SkyrimMUD/Server/Commands/`, derived from `BaseCommand`. `GameHandler` resolves the command word through `CommandResolver`, creates a `CommandContext`, and executes the selected command synchronously on the game-loop thread. Shared room rendering and movement behavior live in `RoomRenderer` and `Movement`. Game text is emitted using internal rich-text markup; the connection renders it to ANSI color codes or strips the tags according to the session's color setting before sending.
 
 ## Server Threading Model
 
@@ -47,3 +57,5 @@ Network helper threads only accept connections, read bytes into per-connection i
 ## Logging
 
 NLog is configured programmatically in `SkyrimMUD/Logging.cs` with a console target named `console`. Rules log `Info` through `Fatal` using the shared layout defined in that file. Unhandled startup exceptions are logged at `Fatal` level and return exit code `1`.
+
+Each character also has an in-game transcript log under their character folder: `Data/Accounts/<bucket>/<account>/<character>/logs/yyyy-MM-dd.txt`. Input lines are prefixed with `> `, entries carry `HH:mm:ss` timestamps, and rich-text markup and ANSI codes are stripped. A character's log opens when entering the world and closes on quit to the main menu, disconnect, reconnect takeover, or server shutdown. Log write failures are ignored so they cannot interrupt gameplay.

@@ -36,6 +36,14 @@ internal sealed class TestMudClient : IDisposable
 		await _writer.WriteLineAsync(line);
 	}
 
+	public async Task SendLinesAsync(params string[] lines)
+	{
+		foreach (var line in lines)
+		{
+			await _writer.WriteLineAsync(line);
+		}
+	}
+
 	public async Task<string[]> ReadUntilAsync(Func<string, bool> predicate)
 	{
 		var lines = new List<string>();

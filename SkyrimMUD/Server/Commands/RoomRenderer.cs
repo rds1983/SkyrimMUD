@@ -8,12 +8,6 @@ internal static class RoomRenderer
 	{
 		var room = context.CurrentRoom;
 		var names = context.GetOtherOccupants(room).Select(session => session.Name).ToArray();
-		Show(context.Session.Connection, room, names);
-	}
-
-	public static void Show(IClientConnection connection, Room room, IEnumerable<string> otherOccupants)
-	{
-		var names = otherOccupants.ToArray();
 		var exits = new List<string>();
 		foreach (var direction in Directions.All)
 		{
@@ -23,28 +17,28 @@ internal static class RoomRenderer
 			}
 		}
 
-		connection.SendLine(string.Empty);
-		connection.SendLine("[boldcyan]" + room.Name + "[/boldcyan]");
-		connection.SendLine(string.Empty);
-		connection.SendLine(room.Description);
-		connection.SendLine(string.Empty);
+		context.WriteLine(string.Empty);
+		context.WriteLine("[boldcyan]" + room.Name + "[/boldcyan]");
+		context.WriteLine(string.Empty);
+		context.WriteLine(room.Description);
+		context.WriteLine(string.Empty);
 
 		if (names.Length > 0)
 		{
-			connection.SendLine("[boldyellow]Also here: " + string.Join(", ", names) + "[/boldyellow]");
+			context.WriteLine("[boldyellow]Also here: " + string.Join(", ", names) + "[/boldyellow]");
 		}
 		else
 		{
-			connection.SendLine("[gray]Also here: no one.[/gray]");
+			context.WriteLine("[gray]Also here: no one.[/gray]");
 		}
 
 		if (exits.Count > 0)
 		{
-			connection.SendLine("[boldgreen]Exits: " + string.Join(", ", exits) + ".[/boldgreen]");
+			context.WriteLine("[boldgreen]Exits: " + string.Join(", ", exits) + ".[/boldgreen]");
 		}
 		else
 		{
-			connection.SendLine("[gray]Exits: none.[/gray]");
+			context.WriteLine("[gray]Exits: none.[/gray]");
 		}
 	}
 }

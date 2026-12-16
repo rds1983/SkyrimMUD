@@ -1,0 +1,246 @@
+using System.Text.Json;
+using SkyrimMUD.Data;
+using SkyrimMUD.Model;
+
+namespace SkyrimMUD.Tests;
+
+public class AccountStoreTests
+{
+	[Fact]
+	public void RegisterAndLogin_persist_account_and_verify_password()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+
+		var account = store.RegisterAccount("HeroAccount", "secret1");
+
+		Assert.Equal("HeroAccount", account.Name);
+		Assert.True(account.VerifyPassword("secret1"));
+		Assert.False(account.VerifyPassword("wrong"));
+		Assert.DoesNotContain("secret1", account.PasswordHash);
+
+		var accountPath = AccountPaths.GetAccountFilePath(dataDirectory.Root, account.Name);
+		Assert.True(File.Exists(accountPath));
+		Assert.DoesNotContain("secret1", File.ReadAllText(accountPath));
+
+		var reloaded = new AccountStore(data);
+		Assert.Equal(1, reloaded.AccountCount);
+		var loggedIn = reloaded.Login("heroaccount", "secret1");
+		Assert.Equal("HeroAccount", loggedIn.Name);
+		Assert.NotNull(loggedIn.LastLoginAtUtc);
+	}
+
+	[Fact]
+	public void Login_rejects_unknown_account_and_wrong_password()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		store.RegisterAccount("hero", "secret1");
+
+		Assert.Throws<GameActionException>(() => store.Login("hero", "wrong"));
+		Assert.Throws<GameActionException>(() => store.Login("nobody", "secret1"));
+		Assert.Throws<GameActionException>(() => store.Login("", "secret1"));
+		Assert.Throws<GameActionException>(() => store.Login("hero", ""));
+	}
+
+	[Fact]
+	public void Register_rejects_duplicate_account_names_case_insensitively()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var store = new AccountStore(GameDataLoader.Load(dataDirectory.Root));
+		store.RegisterAccount("Hero", "secret1");
+
+		Assert.Throws<GameActionException>(() => store.RegisterAccount("hero", "secret2"));
+	}
+
+	[Theory]
+	[InlineData("a")]
+	[InlineData("1abc")]
+	[InlineData("bad name")]
+	[InlineData("bad-name")]
+	[InlineData("abcdefghijklmnopqrstu")]
+	public void Register_rejects_invalid_account_name(string name)
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var store = new AccountStore(GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Throws<GameActionException>(() => store.RegisterAccount(name, "secret1"));
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("abc")]
+	[InlineData("123")]
+	public void Register_rejects_invalid_password(string password)
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var store = new AccountStore(GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Throws<GameActionException>(() => store.RegisterAccount("hero", password));
+	}
+
+	[Fact]
+	public void CreatePlayer_persists_and_reloads_character_state()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+
+		var player = store.CreatePlayer(account, "Adventurer");
+		Assert.Equal(1, player.CurrentRoomId);
+		Assert.Same(account, player.Account);
+		Assert.Same(player, Assert.Single(store.GetPlayers(account)));
+
+		var playerPath = AccountPaths.GetPlayerFilePath(dataDirectory.Root, account.Name, player.Name);
+		var json = File.ReadAllText(playerPath);
+		Assert.Contains("Adventurer", json);
+		Assert.DoesNotContain("password", json);
+
+		player.CurrentRoomId = 4;
+		store.SavePlayer(account, player);
+
+		var reloaded = new AccountStore(data);
+		var reloadedAccount = reloaded.Login("hero", "secret1");
+		var reloadedPlayer = Assert.Single(reloaded.GetPlayers(reloadedAccount));
+		Assert.Equal("Adventurer", reloadedPlayer.Name);
+		Assert.Equal(4, reloadedPlayer.CurrentRoomId);
+		Assert.Same(reloadedAccount, reloadedPlayer.Account);
+	}
+
+	[Fact]
+	public void CreatePlayer_rejects_duplicate_names_across_accounts()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var store = new AccountStore(GameDataLoader.Load(dataDirectory.Root));
+		var first = store.RegisterAccount("first", "secret1");
+		var second = store.RegisterAccount("second", "secret2");
+		store.CreatePlayer(first, "Hero");
+
+		Assert.Throws<GameActionException>(() => store.CreatePlayer(second, "hero"));
+	}
+
+	[Theory]
+	[InlineData("a")]
+	[InlineData("bad name")]
+	[InlineData("bad-name")]
+	[InlineData("abcdefghijklmnopqrstu")]
+	public void CreatePlayer_rejects_invalid_name(string name)
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var store = new AccountStore(GameDataLoader.Load(dataDirectory.Root));
+		var account = store.RegisterAccount("hero", "secret1");
+
+		Assert.Throws<GameActionException>(() => store.CreatePlayer(account, name));
+	}
+
+	[Fact]
+	public void Load_returns_empty_store_when_accounts_directory_is_missing()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var store = new AccountStore(GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Equal(0, store.AccountCount);
+		Assert.Equal(0, store.PlayerCount);
+	}
+
+	[Fact]
+	public void Load_reports_malformed_account_json()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var path = AccountPaths.GetAccountFilePath(dataDirectory.Root, "hero");
+		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+		File.WriteAllText(path, "{ bad json");
+
+		var exception = Assert.Throws<GameDataLoadException>(
+			() => new AccountStore(GameDataLoader.Load(dataDirectory.Root)));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("Accounts/h/hero/account.json: Invalid JSON:", error);
+	}
+
+	[Fact]
+	public void Load_reports_malformed_player_json()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		_ = store.RegisterAccount("hero", "secret1");
+		var path = AccountPaths.GetPlayerFilePath(dataDirectory.Root, "hero", "Rogue");
+		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+		File.WriteAllText(path, "{ bad json");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => new AccountStore(data));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("Accounts/h/hero/rogue/player.json: Invalid JSON:", error);
+	}
+
+	[Fact]
+	public void Load_reports_invalid_password_hash()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var path = AccountPaths.GetAccountFilePath(dataDirectory.Root, "hero");
+		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+		File.WriteAllText(path, """
+			{
+				"name": "hero",
+				"passwordHash": "not-a-valid-hash",
+				"createdAtUtc": "2026-01-01T00:00:00Z",
+				"lastLoginAtUtc": null
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(
+			() => new AccountStore(GameDataLoader.Load(dataDirectory.Root)));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Contains("invalid password hash", error);
+	}
+
+	[Fact]
+	public void Load_reports_player_with_unknown_room()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+		var player = store.CreatePlayer(account, "Adventurer");
+		player.CurrentRoomId = 999;
+		var path = AccountPaths.GetPlayerFilePath(dataDirectory.Root, account.Name, player.Name);
+		File.WriteAllText(path, JsonSerializer.Serialize(player, JsonDefaults.Options));
+
+		var exception = Assert.Throws<GameDataLoadException>(() => new AccountStore(data));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Contains("current room 999 does not exist", error);
+	}
+
+	[Fact]
+	public void PasswordHasher_hashes_are_salted_and_verifiable()
+	{
+		var first = PasswordHasher.Hash("secret1");
+		var second = PasswordHasher.Hash("secret1");
+
+		Assert.NotEqual(first, second);
+		Assert.True(PasswordHasher.IsValid(first));
+		Assert.True(PasswordHasher.Verify("secret1", first));
+		Assert.False(PasswordHasher.Verify("wrong", first));
+		Assert.False(PasswordHasher.IsValid("not-a-hash"));
+	}
+}

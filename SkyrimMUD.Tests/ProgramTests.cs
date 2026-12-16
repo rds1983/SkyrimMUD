@@ -60,6 +60,20 @@ public class ProgramTests
 			() => Program.Run(null!, "unused", CancellationToken.None));
 	}
 
+	[Fact]
+	public void ResolveDataDirectory_uses_first_argument()
+	{
+		var path = Path.Combine(Path.GetTempPath(), "SkyrimMUD-custom-data");
+		Assert.Equal(Path.GetFullPath(path), Program.ResolveDataDirectory([path]));
+	}
+
+	[Fact]
+	public void ResolveDataDirectory_defaults_when_argument_missing()
+	{
+		Assert.Equal(GameDataLoader.DefaultDataDirectory, Program.ResolveDataDirectory([]));
+		Assert.Equal(GameDataLoader.DefaultDataDirectory, Program.ResolveDataDirectory([""]));
+	}
+
 	private static int GetAvailablePort()
 	{
 		var listener = new TcpListener(IPAddress.Loopback, 0);

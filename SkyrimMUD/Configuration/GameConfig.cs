@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using SkyrimMUD.Data;
+using SkyrimMUD.Model;
 using SkyrimMUD.World;
 
 namespace SkyrimMUD.Configuration;
@@ -11,6 +12,10 @@ public sealed class GameConfig
 	[JsonPropertyName("startRoomId")]
 	[JsonConverter(typeof(RoomRefConverter))]
 	public required Room StartRoom { get; set; }
+
+	[JsonPropertyName("defaultPlayer")]
+	[JsonConverter(typeof(PlayerRefConverter))]
+	public Player? DefaultPlayer { get; set; }
 
 	public required ServerConfig Server { get; init; }
 }

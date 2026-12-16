@@ -1,0 +1,316 @@
+using System.Text.Json;
+using SkyrimMUD.Model;
+using SkyrimMUD.World;
+
+namespace SkyrimMUD.Data;
+
+public sealed class AccountStore
+{
+	private readonly string _dataDirectory;
+	private readonly IReadOnlyDictionary<int, Room> _rooms;
+	private readonly int _startRoomId;
+	private readonly Dictionary<string, Account> _accounts = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, Player> _players = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, List<Player>> _playersByAccount = new(StringComparer.OrdinalIgnoreCase);
+
+	public AccountStore(GameData data)
+	{
+		ArgumentNullException.ThrowIfNull(data);
+
+		_dataDirectory = data.DataDirectory;
+		_rooms = data.Rooms;
+		_startRoomId = data.Config.StartRoom.Id;
+		Load();
+	}
+
+	public int AccountCount => _accounts.Count;
+
+	public int PlayerCount => _players.Count;
+
+	public Account? FindAccount(string? name)
+	{
+		if (string.IsNullOrWhiteSpace(name))
+		{
+			return null;
+		}
+
+		return _accounts.GetValueOrDefault(NameRules.Normalize(name));
+	}
+
+	public Player? FindPlayer(string? name)
+	{
+		if (string.IsNullOrWhiteSpace(name))
+		{
+			return null;
+		}
+
+		return _players.GetValueOrDefault(NameRules.Normalize(name));
+	}
+
+	public IReadOnlyList<Player> GetPlayers(Account account)
+	{
+		ArgumentNullException.ThrowIfNull(account);
+
+		if (!_playersByAccount.TryGetValue(account.Name, out var players))
+		{
+			return Array.Empty<Player>();
+		}
+
+		return players
+			.OrderBy(player => player.Name, StringComparer.OrdinalIgnoreCase)
+			.ToArray();
+	}
+
+	public Account RegisterAccount(string name, string password)
+	{
+		var normalized = NameRules.Normalize(name);
+		if (!NameRules.IsValidAccountName(normalized))
+		{
+			throw new GameActionException(
+				$"Invalid account name. Use {NameRules.MinLength}-{NameRules.MaxLength} letters or digits, starting with a letter.");
+		}
+
+		if (!PasswordRules.IsValid(password))
+		{
+			throw new GameActionException(
+				$"Invalid password. Use {PasswordRules.MinLength}-{PasswordRules.MaxLength} characters.");
+		}
+
+		if (_accounts.ContainsKey(normalized))
+		{
+			throw new GameActionException($"Account '{normalized}' already exists.");
+		}
+
+		var account = new Account
+		{
+			Name = normalized,
+			CreatedAtUtc = DateTime.UtcNow
+		};
+		account.SetPassword(password);
+		SaveAccount(account);
+
+		_accounts.Add(account.Name, account);
+		_playersByAccount[account.Name] = [];
+		return account;
+	}
+
+	public Account Login(string name, string password)
+	{
+		if (string.IsNullOrWhiteSpace(name) || string.IsNullOrEmpty(password))
+		{
+			throw new GameActionException("Invalid account name or password.");
+		}
+
+		var normalized = NameRules.Normalize(name);
+		if (!_accounts.TryGetValue(normalized, out var account) || !account.VerifyPassword(password))
+		{
+			throw new GameActionException("Invalid account name or password.");
+		}
+
+		account.LastLoginAtUtc = DateTime.UtcNow;
+		SaveAccount(account);
+		return account;
+	}
+
+	public Player CreatePlayer(Account account, string name)
+	{
+		ArgumentNullException.ThrowIfNull(account);
+
+		var normalized = NameRules.Normalize(name);
+		if (!NameRules.IsValid(normalized))
+		{
+			throw new GameActionException(
+				$"Invalid character name. Use {NameRules.MinLength}-{NameRules.MaxLength} letters or digits.");
+		}
+
+		if (_players.ContainsKey(normalized))
+		{
+			throw new GameActionException($"A character named '{normalized}' already exists.");
+		}
+
+		var player = new Player
+		{
+			Name = normalized,
+			CurrentRoomId = _startRoomId,
+			CreatedAtUtc = DateTime.UtcNow,
+			Account = account
+		};
+		SavePlayer(account, player);
+
+		_players.Add(player.Name, player);
+		if (!_playersByAccount.TryGetValue(account.Name, out var players))
+		{
+			players = [];
+			_playersByAccount[account.Name] = players;
+		}
+
+		players.Add(player);
+		return player;
+	}
+
+	public void SaveAccount(Account account)
+	{
+		ArgumentNullException.ThrowIfNull(account);
+		account.Validate();
+
+		var path = AccountPaths.GetAccountFilePath(_dataDirectory, account.Name);
+		WriteJson(path, account, $"Could not save account '{account.Name}'");
+	}
+
+	public void SavePlayer(Account account, Player player)
+	{
+		ArgumentNullException.ThrowIfNull(account);
+		ArgumentNullException.ThrowIfNull(player);
+		player.Validate();
+
+		if (!_rooms.ContainsKey(player.CurrentRoomId))
+		{
+			throw new GameActionException($"Character '{player.Name}' room {player.CurrentRoomId} does not exist.");
+		}
+
+		player.Account = account;
+		var path = AccountPaths.GetPlayerFilePath(_dataDirectory, account.Name, player.Name);
+		WriteJson(path, player, $"Could not save character '{player.Name}'");
+	}
+
+	private void Load()
+	{
+		var accountsRoot = AccountPaths.GetAccountsRoot(_dataDirectory);
+		if (!Directory.Exists(accountsRoot))
+		{
+			return;
+		}
+
+		var errors = new List<string>();
+		IReadOnlyList<string> accountFiles;
+		try
+		{
+			accountFiles = Directory
+				.EnumerateFiles(accountsRoot, AccountPaths.AccountFileName, SearchOption.AllDirectories)
+				.OrderBy(path => path, StringComparer.Ordinal)
+				.ToArray();
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			throw new GameDataLoadException([$"Accounts directory could not be read: {exception.Message}"]);
+		}
+
+		foreach (var accountFile in accountFiles)
+		{
+			var displayPath = ToDisplayPath(accountFile);
+			var account = Deserialize<Account>(accountFile, displayPath, errors);
+			if (account is null)
+			{
+				continue;
+			}
+
+			try
+			{
+				account.Validate();
+			}
+			catch (GameActionException exception)
+			{
+				errors.Add($"{displayPath}: {exception.Message}");
+				continue;
+			}
+
+			if (!_accounts.TryAdd(account.Name, account))
+			{
+				errors.Add($"{displayPath}: duplicate account name '{account.Name}'.");
+				continue;
+			}
+
+			_playersByAccount[account.Name] = [];
+			var accountDirectory = Path.GetDirectoryName(accountFile)!;
+			foreach (var playerFile in Directory
+				.EnumerateFiles(accountDirectory, AccountPaths.PlayerFileName, SearchOption.AllDirectories)
+				.OrderBy(path => path, StringComparer.Ordinal))
+			{
+				var playerPath = ToDisplayPath(playerFile);
+				var player = Deserialize<Player>(playerFile, playerPath, errors);
+				if (player is null)
+				{
+					continue;
+				}
+
+				try
+				{
+					player.Validate();
+				}
+				catch (GameActionException exception)
+				{
+					errors.Add($"{playerPath}: {exception.Message}");
+					continue;
+				}
+
+				if (!_rooms.ContainsKey(player.CurrentRoomId))
+				{
+					errors.Add($"{playerPath}: current room {player.CurrentRoomId} does not exist.");
+					continue;
+				}
+
+				if (!_players.TryAdd(player.Name, player))
+				{
+					errors.Add($"{playerPath}: duplicate character name '{player.Name}'.");
+					continue;
+				}
+
+				player.Account = account;
+				_playersByAccount[account.Name].Add(player);
+			}
+		}
+
+		if (errors.Count > 0)
+		{
+			throw new GameDataLoadException(errors);
+		}
+	}
+
+	private T? Deserialize<T>(string path, string displayPath, List<string> errors)
+	{
+		string json;
+		try
+		{
+			json = File.ReadAllText(path);
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			errors.Add($"{displayPath}: Could not read file: {exception.Message}");
+			return default;
+		}
+
+		try
+		{
+			var value = JsonSerializer.Deserialize<T>(json, JsonDefaults.Options);
+			if (value is null)
+			{
+				errors.Add($"{displayPath}: Expected a JSON object.");
+			}
+
+			return value;
+		}
+		catch (JsonException exception)
+		{
+			errors.Add($"{displayPath}: Invalid JSON: {exception.Message}");
+			return default;
+		}
+	}
+
+	private void WriteJson<T>(string path, T value, string errorPrefix)
+	{
+		try
+		{
+			Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+			File.WriteAllText(path, JsonSerializer.Serialize(value, JsonDefaults.Options));
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			throw new GameActionException($"{errorPrefix}: {exception.Message}");
+		}
+	}
+
+	private string ToDisplayPath(string path)
+	{
+		return Path.GetRelativePath(_dataDirectory, path).Replace('\\', '/');
+	}
+}

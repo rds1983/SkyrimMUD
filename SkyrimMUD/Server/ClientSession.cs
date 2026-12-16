@@ -1,26 +1,83 @@
+using SkyrimMUD.Console;
+using SkyrimMUD.Model;
+using SkyrimMUD.Server.Handlers;
 using SkyrimMUD.World;
 
 namespace SkyrimMUD.Server;
 
 internal sealed class ClientSession
 {
-	public ClientSession(IClientConnection connection, int travelerNumber, string name, Room startRoom)
+	public ClientSession(IClientConnection connection, int travelerNumber)
 	{
 		Connection = connection;
 		TravelerNumber = travelerNumber;
-		Name = name;
-		CurrentRoom = startRoom;
+		Name = "Traveler " + travelerNumber;
+		CurrentRoom = GameContext.GameData.Config.StartRoom;
 	}
 
 	public IClientConnection Connection { get; }
 
 	public int TravelerNumber { get; }
 
-	public string Name { get; }
+	public string Name { get; set; }
 
 	public Room CurrentRoom { get; set; }
 
+	public Account? Account { get; set; }
+
+	public Player? Player { get; set; }
+
+	public PlayerLog? Log { get; private set; }
+
+	public SessionHandler? CurrentHandler { get; private set; }
+
 	public bool IsActive { get; private set; } = true;
+
+	public void SetHandler(SessionHandler handler)
+	{
+		ArgumentNullException.ThrowIfNull(handler);
+		CurrentHandler = handler;
+		handler.OnEnter();
+	}
+
+	public void Process(string line)
+	{
+		CurrentHandler?.Process(line);
+	}
+
+	public void StartLogging(Account account, Player player)
+	{
+		StopLogging();
+		Log = new PlayerLog(
+			GameContext.GameData.DataDirectory,
+			account.Name,
+			player.Name);
+		Log.WriteOutput("=== " + player.Name + " entered the game ===");
+	}
+
+	public void StopLogging()
+	{
+		if (Log is null)
+		{
+			return;
+		}
+
+		Log.WriteOutput("=== " + (Player?.Name ?? Name) + " left the game ===");
+		Log.Dispose();
+		Log = null;
+	}
+
+	public void Send(string text)
+	{
+		Connection.Send(text);
+		Log?.WriteOutput(RichText.Render(text, false));
+	}
+
+	public void SendLine(string text)
+	{
+		Connection.SendLine(text);
+		Log?.WriteOutput(RichText.Render(text, false));
+	}
 
 	public void End()
 	{

@@ -4,7 +4,9 @@ using System.Net;
 using System.Net.Sockets;
 using NLog;
 using SkyrimMUD.Data;
+using SkyrimMUD.Model;
 using SkyrimMUD.Server.Commands;
+using SkyrimMUD.Server.Handlers;
 using SkyrimMUD.World;
 
 namespace SkyrimMUD.Server;
@@ -12,8 +14,6 @@ namespace SkyrimMUD.Server;
 public sealed class MudServer
 {
 	private static readonly TimeSpan Pulse = TimeSpan.FromMilliseconds(50);
-
-	private readonly GameData _data;
 	private readonly IReadOnlyList<BaseCommand> _commands;
 	private readonly IPAddress _address;
 	private readonly int _port;
@@ -31,24 +31,33 @@ public sealed class MudServer
 	private long _processedCommands;
 	private bool _started;
 
-	public MudServer(GameData data, IPAddress address, int port, ILogger logger)
+	public MudServer(IPAddress address, int port, ILogger logger)
 	{
-		ArgumentNullException.ThrowIfNull(data);
 		ArgumentNullException.ThrowIfNull(address);
 		ArgumentOutOfRangeException.ThrowIfNegative(port);
 		ArgumentOutOfRangeException.ThrowIfGreaterThan(port, 65535);
 		ArgumentNullException.ThrowIfNull(logger);
-
-		_data = data;
 		_address = address;
 		_port = port;
 		_logger = logger;
+		GameContext.Server = this;
+		ResolveDefaultPlayer();
 		_commands = CreateCommands();
+		_logger.Info(
+			"Loaded {AccountCount} account(s) and {PlayerCount} character(s).",
+			Accounts.AccountCount,
+			Accounts.PlayerCount);
 	}
 
 	public IPEndPoint? LocalEndPoint => _localEndPoint;
 
 	public ServerSnapshot Snapshot => _snapshot;
+
+	private static GameData Data => GameContext.GameData;
+
+	private static AccountStore Accounts => GameContext.Accounts;
+
+	internal IReadOnlyList<BaseCommand> Commands => _commands;
 
 	public void Run(CancellationToken cancellationToken = default)
 	{
@@ -130,15 +139,18 @@ public sealed class MudServer
 			var remoteEndPoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
 			var connection = new TcpClientConnection(client);
 			var version = ++_nextTravelerNumber;
-			var session = new ClientSession(connection, version, $"Traveler {version}", _data.Config.StartRoom);
+			var session = new ClientSession(connection, version);
 			_sessions.Add(session);
 			_logger.Info("Client {Traveler} connected from {RemoteEndPoint}", session.Name, remoteEndPoint);
-			connection.SendLine("[boldcyan]Welcome to " + _data.Config.GameName + ", " + session.Name + ".[/boldcyan]");
-			connection.SendLine("[gray]Type 'look' to see your surroundings, or 'help' for commands.[/gray]");
-			RoomRenderer.Show(
-				connection,
-				session.CurrentRoom,
-				GetOtherOccupants(session.CurrentRoom, session).Select(occupant => occupant.Name));
+
+			var defaultPlayer = GetDefaultPlayerForNewSession();
+			if (defaultPlayer?.Account is { } account)
+			{
+				EnterDefaultPlayer(session, account, defaultPlayer);
+				continue;
+			}
+
+			session.SetHandler(new LoginHandler(session));
 		}
 	}
 
@@ -160,7 +172,7 @@ public sealed class MudServer
 			while (session.IsActive && session.Connection.TryTakeLine() is { } line)
 			{
 				_processedCommands++;
-				ProcessCommand(session, line);
+				session.Process(line);
 			}
 
 			if (!session.Connection.IsConnected)
@@ -170,51 +182,97 @@ public sealed class MudServer
 		}
 	}
 
-	private void ProcessCommand(ClientSession session, string line)
+	internal bool IsPlayerOnline(Player player)
 	{
-		var input = line.Trim();
-		if (input.Length == 0)
+		return FindPlayerSession(player) is not null;
+	}
+
+	internal ClientSession? FindPlayerSession(Player player)
+	{
+		return _sessions.FirstOrDefault(session => session.IsActive && ReferenceEquals(session.Player, player));
+	}
+
+	internal void DisconnectForReconnect(ClientSession session)
+	{
+		SavePlayerState(session);
+		session.StopLogging();
+		session.Player = null;
+		session.Account = null;
+		session.Name = "Traveler " + session.TravelerNumber;
+		session.SendLine("[red]Your connection was replaced by a new login.[/red]");
+		session.End();
+	}
+
+	internal void SavePlayerState(ClientSession session)
+	{
+		if (session.Player is not { } player || session.Account is null)
 		{
-			session.Connection.SendLine("[red]Please enter a command.[/red]");
 			return;
 		}
 
-		var separator = input.IndexOf(' ');
-		var command = (separator < 0 ? input : input[..separator]).ToLowerInvariant();
-		var argument = separator < 0 ? string.Empty : input[(separator + 1)..].Trim();
-		var resolution = CommandResolver.Resolve(_commands, command);
-		if (resolution.IsAmbiguous)
+		player.CurrentRoomId = session.CurrentRoom.Id;
+		try
 		{
-			var options = string.Join(", ", resolution.Ambiguous.Select(candidate => candidate.Names.First()));
-			session.Connection.SendLine("[red]Which command? '" + command + "' is ambiguous: " + options + ".[/red]");
+			Accounts.SavePlayer(session.Account, player);
+		}
+		catch (Exception exception)
+		{
+			_logger.Error(exception, "Failed to save character {Character}.", player.Name);
+		}
+	}
+
+	private void ResolveDefaultPlayer()
+	{
+		if (Data.Config.DefaultPlayer is not { } stub)
+		{
 			return;
 		}
 
-		var resolved = resolution.Command;
-		if (resolved is null)
+		var player = Accounts.FindPlayer(stub.Name);
+		if (player is null)
 		{
-			var exactOnly = CommandResolver.ExactOnlyPrefixMatches(_commands, command);
-			if (exactOnly.Count > 0)
-			{
-				var names = string.Join(", ", exactOnly.Select(candidate => candidate.Names.First()));
-				session.Connection.SendLine("[red]Unknown command. Did you mean '" + names + "'? Type it in full.[/red]");
-			}
-			else
-			{
-				session.Connection.SendLine("[red]Unknown command. Type 'help' for a list of commands.[/red]");
-			}
+			_logger.Warn("DefaultPlayer '{DefaultPlayer}' was not found; normal login will be used.", stub.Name);
+			Data.Config.DefaultPlayer = null;
 			return;
 		}
 
-		if (resolved.IsTerminating)
+		Data.Config.DefaultPlayer = player;
+	}
+
+	private Player? GetDefaultPlayerForNewSession()
+	{
+		if (Data.Config.DefaultPlayer is not { } player)
 		{
-			session.Connection.SendLine("[green]Goodbye, " + session.Name + ".[/green]");
-			session.End();
-			return;
+			return null;
 		}
 
-		var context = new CommandContext(this, session, command, argument);
-		resolved.Execute(context);
+		return _sessions.Any(session =>
+				session.IsActive && (session.Account is not null || session.Player is not null))
+			? null
+			: player;
+	}
+
+	private void EnterDefaultPlayer(ClientSession session, Account account, Player player)
+	{
+		player.LastLoginAtUtc = DateTime.UtcNow;
+		try
+		{
+			Accounts.SavePlayer(account, player);
+		}
+		catch (GameActionException exception)
+		{
+			_logger.Error(exception, "Failed to save default player {Player}.", player.Name);
+		}
+
+		session.Account = account;
+		session.Player = player;
+		session.Name = player.Name;
+		session.CurrentRoom = Data.Rooms.TryGetValue(player.CurrentRoomId, out var savedRoom)
+			? savedRoom
+			: Data.Config.StartRoom;
+		_logger.Info("Auto-playing default player {Player}.", player.Name);
+		session.StartLogging(account, player);
+		session.SetHandler(new GameHandler(session));
 	}
 
 	internal ClientSession[] GetOtherOccupants(Room room, ClientSession except)
@@ -246,6 +304,8 @@ public sealed class MudServer
 			var session = _sessions[index];
 			if (!session.IsActive)
 			{
+				SavePlayerState(session);
+				session.StopLogging();
 				_sessions.RemoveAt(index);
 				_logger.Info("Client {Traveler} disconnected", session.Name);
 				_cleanupTasks.Add(FlushAndDisposeAsync(session.Connection));
@@ -336,6 +396,8 @@ public sealed class MudServer
 		var cleanupTasks = new List<Task>(_cleanupTasks);
 		foreach (var session in _sessions)
 		{
+			SavePlayerState(session);
+			session.StopLogging();
 			_logger.Info("Client {Traveler} disconnected", session.Name);
 			session.End();
 			cleanupTasks.Add(DisposeConnectionAsync(session.Connection));

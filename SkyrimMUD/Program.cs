@@ -28,7 +28,7 @@ public static class Program
 
 		try
 		{
-			return Run(logger, GameDataLoader.DefaultDataDirectory, shutdown.Token);
+			return Run(logger, ResolveDataDirectory(args), shutdown.Token);
 		}
 		catch (Exception exception)
 		{
@@ -42,6 +42,15 @@ public static class Program
 		}
 	}
 
+	public static string ResolveDataDirectory(string[] args)
+	{
+		ArgumentNullException.ThrowIfNull(args);
+
+		return args.Length > 0 && !string.IsNullOrWhiteSpace(args[0])
+			? Path.GetFullPath(args[0])
+			: GameDataLoader.DefaultDataDirectory;
+	}
+
 	public static int Run(ILogger logger, string dataDirectory, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(logger);
@@ -49,6 +58,8 @@ public static class Program
 
 		logger.Info("SkyrimMUD starting");
 		var data = GameDataLoader.Load(dataDirectory);
+		GameContext.GameData = data;
+		GameContext.Accounts = new AccountStore(data);
 		logger.Info(
 			"Loaded game '{GameName}': {AreaCount} area(s), {RoomCount} room(s) from {DataDirectory}",
 			data.Config.GameName,
@@ -57,7 +68,7 @@ public static class Program
 			dataDirectory);
 
 		var address = ServerBinding.ResolveAddress(data.Config.Server.Host);
-		var server = new MudServer(data, address, data.Config.Server.Port, logger);
+		var server = new MudServer(address, data.Config.Server.Port, logger);
 		server.Run(cancellationToken);
 		logger.Info("SkyrimMUD stopped");
 		return 0;

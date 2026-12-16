@@ -42,6 +42,7 @@ public static class GameDataLoader
 
 		return new GameData
 		{
+			DataDirectory = root,
 			Config = objects.Config,
 			Areas = objects.Areas.Select(loadedArea => loadedArea.Area).ToArray(),
 			Rooms = objects.Rooms

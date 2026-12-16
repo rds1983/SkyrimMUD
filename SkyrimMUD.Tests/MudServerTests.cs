@@ -12,16 +12,16 @@ public class MudServerTests
 	{
 		await using var fixture = await MudServerFixture.StartAsync();
 
-		using var first = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		using var first = await fixture.RegisterCharacterAsync("account1", "secret1", "Hero");
 		var oneClient = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 1);
-		var firstSession = Assert.Single(oneClient.Sessions);
+		var firstSession = Assert.Single(oneClient.Sessions, session => session.Name == "Hero");
 		Assert.Equal(1, firstSession.CurrentRoomId);
 
-		using var second = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		using var second = await fixture.RegisterCharacterAsync("account2", "secret2", "Scout");
 		var twoClients = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 2);
 		var secondSession = Assert.Single(
 			twoClients.Sessions,
-			session => session.TravelerNumber != firstSession.TravelerNumber);
+			session => session.Name == "Scout");
 		Assert.All(twoClients.Sessions, session => Assert.Equal(1, session.CurrentRoomId));
 
 		await fixture.ExecuteAsync(first, "look");
@@ -74,17 +74,13 @@ public class MudServerTests
 		await fixture.ExecuteAsync(first, "east");
 		await fixture.WaitForAsync(snapshot => RoomOf(snapshot, firstSession.TravelerNumber) == 1);
 
-		var beforeQuit = fixture.Server.Snapshot.ProcessedCommands;
-		await first.SendAsync("quit");
-		var afterQuit = await fixture.WaitForAsync(
-			snapshot => snapshot.ProcessedCommands > beforeQuit && snapshot.Sessions.Count == 1);
-		Assert.DoesNotContain(afterQuit.Sessions, session => session.TravelerNumber == firstSession.TravelerNumber);
+		await first.SendLinesAsync("quit", "q", "q");
+		var afterFirstDisconnect = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 1);
+		Assert.DoesNotContain(afterFirstDisconnect.Sessions, session => session.TravelerNumber == firstSession.TravelerNumber);
 
-		var beforeSecondQuit = afterQuit.ProcessedCommands;
-		await second.SendAsync("quit");
-		var afterSecondQuit = await fixture.WaitForAsync(
-			snapshot => snapshot.ProcessedCommands > beforeSecondQuit && snapshot.Sessions.Count == 0);
-		Assert.Empty(afterSecondQuit.Sessions);
+		await second.SendLinesAsync("quit", "q", "q");
+		var afterSecondDisconnect = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+		Assert.Empty(afterSecondDisconnect.Sessions);
 	}
 
 	[Fact]
@@ -92,8 +88,8 @@ public class MudServerTests
 	{
 		await using var fixture = await MudServerFixture.StartAsync();
 		var endpoint = fixture.EndPoint;
-		using var client = await TestMudClient.ConnectAsync(endpoint);
-		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 1);
+		using var client = await fixture.RegisterCharacterAsync("stopaccount", "secret1", "Stopper");
+		Assert.Single(fixture.Server.Snapshot.Sessions);
 
 		await fixture.StopAsync();
 
@@ -107,9 +103,9 @@ public class MudServerTests
 	public async Task Shortened_commands_work_but_quit_must_be_typed_in_full()
 	{
 		await using var fixture = await MudServerFixture.StartAsync();
-		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		using var client = await fixture.RegisterCharacterAsync("shortaccount", "secret1", "Runner");
 		var initial = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 1);
-		var session = Assert.Single(initial.Sessions);
+		var session = Assert.Single(initial.Sessions, entry => entry.Name == "Runner");
 
 		await fixture.ExecuteAsync(client, "nor");
 		await fixture.WaitForAsync(snapshot => RoomOf(snapshot, session.TravelerNumber) == 4);
@@ -129,10 +125,8 @@ public class MudServerTests
 		var afterQ = await fixture.WaitForAsync(snapshot => snapshot.ProcessedCommands > beforeQ);
 		Assert.Single(afterQ.Sessions);
 
-		var beforeQuit = afterQ.ProcessedCommands;
-		await client.SendAsync("quit");
-		var afterQuit = await fixture.WaitForAsync(
-			snapshot => snapshot.ProcessedCommands > beforeQuit && snapshot.Sessions.Count == 0);
+		await client.SendLinesAsync("quit", "q", "q");
+		var afterQuit = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
 		Assert.Empty(afterQuit.Sessions);
 	}
 
@@ -140,7 +134,7 @@ public class MudServerTests
 	public async Task Color_command_toggles_ansi_output_and_strips_markup_when_off()
 	{
 		await using var fixture = await MudServerFixture.StartAsync();
-		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		using var client = await fixture.RegisterCharacterAsync("coloraccount", "secret1", "Painter");
 		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 1);
 		await client.ReadUntilAsync(line => line.Contains("west"));
 
@@ -154,6 +148,137 @@ public class MudServerTests
 		await fixture.ExecuteAsync(client, "look");
 		var colorOnLines = await client.ReadUntilAsync(line => line.Contains("west"));
 		Assert.Contains(colorOnLines, line => line.Contains('\u001b'));
+	}
+
+	[Fact]
+	public async Task Character_state_is_saved_on_logout_and_resumed_on_login()
+	{
+		await using var fixture = await MudServerFixture.StartAsync();
+		using var first = await fixture.RegisterCharacterAsync("saveaccount", "secret1", "Saver");
+		var loggedIn = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Any(entry => entry.Name == "Saver"));
+		var session = Assert.Single(loggedIn.Sessions, entry => entry.Name == "Saver");
+
+		await fixture.ExecuteAsync(first, "north");
+		await fixture.WaitForAsync(snapshot => RoomOf(snapshot, session.TravelerNumber) == 4);
+
+		await first.SendLinesAsync("quit", "q", "q");
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+
+		using var resumed = await fixture.LoginCharacterAsync("saveaccount", "secret1", "Saver", expectedRoomId: 4);
+		var afterLogin = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Saver" && entry.CurrentRoomId == 4));
+		Assert.Contains(afterLogin.Sessions, entry => entry.Name == "Saver" && entry.CurrentRoomId == 4);
+	}
+
+	[Fact]
+	public async Task Character_state_is_saved_on_disconnect()
+	{
+		await using var fixture = await MudServerFixture.StartAsync();
+		var client = await fixture.RegisterCharacterAsync("discaccount", "secret1", "Drifter");
+		var loggedIn = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Any(entry => entry.Name == "Drifter"));
+		var session = Assert.Single(loggedIn.Sessions, entry => entry.Name == "Drifter");
+
+		await fixture.ExecuteAsync(client, "east");
+		await fixture.WaitForAsync(snapshot => RoomOf(snapshot, session.TravelerNumber) == 3);
+
+		client.Dispose();
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+
+		using var resumed = await fixture.LoginCharacterAsync("discaccount", "secret1", "Drifter", expectedRoomId: 3);
+		var afterLogin = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Drifter" && entry.CurrentRoomId == 3));
+		Assert.Contains(afterLogin.Sessions, entry => entry.Name == "Drifter" && entry.CurrentRoomId == 3);
+	}
+
+	[Fact]
+	public async Task Reconnect_confirmation_replaces_existing_session()
+	{
+		await using var fixture = await MudServerFixture.StartAsync();
+		using var first = await fixture.RegisterCharacterAsync("reconnectaccount", "secret1", "Hero");
+		var firstState = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Any(entry => entry.Name == "Hero"));
+		var original = Assert.Single(firstState.Sessions, entry => entry.Name == "Hero");
+
+		await fixture.ExecuteAsync(first, "north");
+		await fixture.WaitForAsync(snapshot => RoomOf(snapshot, original.TravelerNumber) == 4);
+
+		using var second = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		await second.SendLinesAsync("login", "reconnectaccount", "secret1", "1", "Hero", "y");
+
+		var afterTakeover = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Count == 1
+			&& snapshot.Sessions[0].Name == "Hero"
+			&& snapshot.Sessions[0].CurrentRoomId == 4
+			&& snapshot.Sessions[0].TravelerNumber != original.TravelerNumber);
+		Assert.Single(afterTakeover.Sessions);
+
+		await fixture.ExecuteAsync(second, "south");
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.All(entry => entry.Name == "Hero" && entry.CurrentRoomId == 1));
+
+		await second.SendLinesAsync("quit", "q", "q");
+		var empty = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+		Assert.Empty(empty.Sessions);
+	}
+
+	[Fact]
+	public async Task DefaultPlayer_auto_logs_in_first_connection_when_no_one_is_logged_in()
+	{
+		await using var fixture = await MudServerFixture.StartAsync(dataDirectory =>
+		{
+			dataDirectory.Write("config.json", """
+				{
+					"gameName": "Test Game",
+					"startRoomId": 1,
+					"defaultPlayer": "Hero",
+					"server": {
+						"host": "127.0.0.1",
+						"port": 4000
+					}
+				}
+				""");
+			var data = GameDataLoader.Load(dataDirectory.Root);
+			var store = new AccountStore(data);
+			var account = store.RegisterAccount("defaultaccount", "secret1");
+			store.CreatePlayer(account, "Hero");
+		});
+
+		using var first = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var firstState = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Hero" && entry.CurrentRoomId == 1));
+		Assert.Single(firstState.Sessions, entry => entry.Name == "Hero");
+
+		using var second = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var twoSessions = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 2);
+		Assert.Single(twoSessions.Sessions, entry => entry.Name == "Hero");
+		Assert.Contains(twoSessions.Sessions, entry => entry.Name.StartsWith("Traveler ", StringComparison.Ordinal));
+
+		await second.SendLinesAsync("q");
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 1);
+
+		await first.SendLinesAsync("quit", "q", "q");
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+	}
+
+	[Fact]
+	public async Task Player_session_writes_transcript_under_character_logs_folder()
+	{
+		await using var fixture = await MudServerFixture.StartAsync();
+		using var client = await fixture.RegisterCharacterAsync("logaccount", "secret1", "Logger");
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Any(entry => entry.Name == "Logger"));
+
+		await fixture.ExecuteAsync(client, "say logtest");
+		await client.SendLinesAsync("quit");
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.All(entry => entry.Name != "Logger"));
+
+		var logsDirectory = AccountPaths.GetPlayerLogsDirectory(fixture.DataDirectory, "logaccount", "Logger");
+		Assert.True(Directory.Exists(logsDirectory));
+		var files = Directory.GetFiles(logsDirectory);
+		var logFile = Assert.Single(files);
+		var logText = await File.ReadAllTextAsync(logFile);
+		Assert.Contains("=== Logger entered the game ===", logText, StringComparison.Ordinal);
+		Assert.Contains("> say logtest", logText, StringComparison.Ordinal);
+		Assert.DoesNotContain("[boldcyan]", logText, StringComparison.Ordinal);
+		Assert.DoesNotContain("\u001b", logText, StringComparison.Ordinal);
 	}
 
 	private static int RoomOf(ServerSnapshot snapshot, int travelerNumber)
@@ -182,6 +307,8 @@ public class MudServerTests
 			_runTask = runTask;
 		}
 
+		public string DataDirectory => _dataDirectory.Root;
+
 		public TestLogTarget LogTarget { get; }
 
 		public MudServer Server { get; }
@@ -189,14 +316,50 @@ public class MudServerTests
 		public IPEndPoint EndPoint =>
 			Server.LocalEndPoint ?? throw new InvalidOperationException("Server is not listening.");
 
-		public static async Task<MudServerFixture> StartAsync()
+		public async Task<TestMudClient> RegisterCharacterAsync(
+			string accountName,
+			string password,
+			string characterName)
+		{
+			var client = await TestMudClient.ConnectAsync(EndPoint);
+			await client.SendLinesAsync(
+				"register",
+				accountName,
+				password,
+				password,
+				"2",
+				characterName,
+				"1",
+				characterName);
+			await WaitForAsync(snapshot =>
+				snapshot.Sessions.Any(entry => entry.Name == characterName && entry.CurrentRoomId == 1));
+			return client;
+		}
+
+		public async Task<TestMudClient> LoginCharacterAsync(
+			string accountName,
+			string password,
+			string characterName,
+			int expectedRoomId = 1)
+		{
+			var client = await TestMudClient.ConnectAsync(EndPoint);
+			await client.SendLinesAsync("login", accountName, password, "1", characterName);
+			await WaitForAsync(snapshot =>
+				snapshot.Sessions.Any(entry => entry.Name == characterName && entry.CurrentRoomId == expectedRoomId));
+			return client;
+		}
+
+		public static async Task<MudServerFixture> StartAsync(Action<TempDataDirectory>? configure = null)
 		{
 			var dataDirectory = new TempDataDirectory();
 			dataDirectory.WriteValidGame();
+			configure?.Invoke(dataDirectory);
 			var data = GameDataLoader.Load(dataDirectory.Root);
+			GameContext.GameData = data;
+			GameContext.Accounts = new AccountStore(data);
 			var logTarget = new TestLogTarget();
 			var logger = logTarget.CreateLogger();
-			var server = new MudServer(data, IPAddress.Loopback, 0, logger);
+			var server = new MudServer(IPAddress.Loopback, 0, logger);
 			var cancellation = new CancellationTokenSource();
 			var runTask = Task.Run(() => server.Run(cancellation.Token));
 			var fixture = new MudServerFixture(dataDirectory, logTarget, server, cancellation, runTask);

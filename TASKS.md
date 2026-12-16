@@ -31,12 +31,12 @@ Rules:
   Start a configurable TCP listener and line-command loop with `look`, `west`, `east`, `north`, `south`, `up`, `down`, `say`, and `quit` (plus sensible aliases). Load rooms and exits from JSON; display room descriptions, exits, and occupants; reject blocked or unknown exits cleanly; support multiple connected clients and graceful shutdown.
   Done when an integration test connects real clients, walks through all six directions, sees other occupants, handles invalid exits, and shuts the server down cleanly, with a manual smoke test also completed.
 
-- [ ] **T005 — Accounts, characters, and JSON persistence.**
-  Add account registration/login and character creation/selection. Store accounts and player data as JSON, use safe credential handling, save character state on logout/disconnect, and handle missing or malformed files cleanly.
-  Done when tests cover registration, login, character creation, save/load round trips, rejected credentials, and malformed data. Player data remains JSON.
+- [x] **T005 — Accounts, characters, JSON persistence, session menus, and player logs.**
+  Add account registration/login and character creation/selection with an AbarimMUD2-style main menu, reconnect confirmation, optional `DefaultPlayer` auto-login, first-argument game-data path override, per-character transcript logs, and static `GameContext` singletons. Store accounts and player data as JSON, use safe credential handling, save character state on quit/logout/disconnect/reconnect/shutdown, and handle missing or malformed files cleanly.
+  Done when tests cover registration, login, character creation, main menu and reconnect flows, default-player auto-login, CLI data path, player logs, save/load round trips, rejected credentials, and malformed data. Player data remains JSON.
 
 - [ ] **T006 — Refine session and server behavior.**
-  Improve the minimal server with configurable limits, idle timeouts, input-size validation, command rate limiting, reliable multi-client cleanup, clear prompts and errors, ANSI/Telnet-friendly output where appropriate, and useful NLog session context. Document the server protocol and session behavior.
+  Harden the minimal server with configurable limits, idle timeouts, input-size validation, command rate limiting, reliable multi-client cleanup, Telnet negotiation where appropriate, and useful NLog session context. Document the server protocol and session behavior.
   Done when automated tests cover concurrency, timeouts, limits, and disconnect cleanup, and the protocol documentation is current.
 
 ## Phase 1 — Core RPG systems and combat

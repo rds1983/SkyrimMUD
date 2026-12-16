@@ -40,6 +40,7 @@ Data/
 {
 	"gameName": "SkyrimMUD",
 	"startRoomId": 1,
+	"defaultPlayer": null,
 	"server": {
 		"host": "0.0.0.0",
 		"port": 4000
@@ -51,6 +52,7 @@ Rules:
 
 - `gameName`: required, cannot be blank.
 - `startRoomId`: required positive room ID; must match a room in the loaded world.
+- `defaultPlayer`: optional character name or `null`. When set and no active session has an account or character logged in, a newly accepted connection enters the world directly as that character. If the name does not match a loaded character, startup logs a warning and normal login is used. Blank values are treated as `null`.
 - `server`: required object.
 - `server.host`: required; must be an IP address or `localhost`.
 - `server.port`: required integer from `1` to `65535`.
@@ -103,6 +105,29 @@ Rules:
 - Room `name` and `description`: required, cannot be blank.
 - Room `exits`: optional object; omitted means no exits. Keys must be exactly one of `west`, `east`, `north`, `south`, `up`, `down` in lowercase. Values are positive destination room IDs that must exist in any loaded area. An exit cannot point to its own room. Exits may connect rooms in different areas.
 
+## Accounts and Character Data
+
+Runtime accounts and characters are stored as JSON under `Data/Accounts`:
+
+```text
+Accounts/
+	<bucket>/
+		<account-name>/
+			account.json
+			<character-name>/
+				player.json
+				logs/
+					yyyy-MM-dd.txt
+```
+
+- Directory names are trimmed and lowercased; `<bucket>` is the first character of the normalized account name.
+- `account.json` contains `name`, `passwordHash`, `createdAtUtc`, and `lastLoginAtUtc`. Passwords are stored only as salted PBKDF2-SHA256 hashes (`pbkdf2-sha256$<iterations>$<salt>$<hash>`).
+- `player.json` contains `name`, `currentRoomId`, `createdAtUtc`, and `lastLoginAtUtc`. The owning account is defined by the directory, not repeated in the file.
+- `logs/yyyy-MM-dd.txt` is the character's daily in-game transcript. Entries are timestamped (`HH:mm:ss`), input lines are prefixed with `> `, and rich-text markup and ANSI codes are removed. Logs are written only while the character is in the world.
+- Account names are 2-20 ASCII letters or digits and must start with a letter. Character names are 2-20 ASCII letters or digits. Names are unique case-insensitively. Passwords are 4-128 characters.
+- Account and character files are optional at startup: a missing `Accounts` directory means no accounts exist yet. Malformed JSON, duplicate names, invalid password hashes, and character files whose `currentRoomId` does not exist are reported as file-scoped load errors.
+- Character state, including the current room, is saved on quit to the main menu, logout, disconnect, reconnect takeover, and server shutdown.
+
 ## Loading Phases
 
 `SkyrimMUD/Data/GameDataLoader.cs` loads data in two phases.
@@ -112,4 +137,4 @@ Rules:
 
 `GameDataLoadException` exposes each collected error through `Errors` and includes them in the exception message.
 
-On startup, the application loads the `Data/` directory next to the executable, logs the game name, area count, and room count, starts the TCP server, and keeps running until Ctrl+C or `SIGTERM`. Invalid data is logged at `Fatal` level and returns exit code `1`.
+On startup, the application loads a game data directory — the `Data/` folder next to the executable by default, or the path supplied as the first command-line argument — logs the game name, area count, room count, and account count, starts the TCP server, and keeps running until Ctrl+C or `SIGTERM`. Invalid data is logged at `Fatal` level and returns exit code `1`.

@@ -6,6 +6,29 @@ namespace SkyrimMUD.Tests;
 public class GameDataLoaderTests
 {
 	[Fact]
+	public void Load_parses_optional_default_player_reference()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", """
+			{
+				"gameName": "Test Game",
+				"startRoomId": 1,
+				"defaultPlayer": "Hero",
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000
+				}
+			}
+			""");
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.NotNull(data.Config.DefaultPlayer);
+		Assert.Equal("Hero", data.Config.DefaultPlayer.Name);
+	}
+
+	[Fact]
 	public void Load_valid_data_returns_config_areas_and_room_index()
 	{
 		using var dataDirectory = new TempDataDirectory();

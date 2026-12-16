@@ -19,6 +19,10 @@ coverage*.json
 *.DotSettings.user
 *.swp
 *~
+**/launchSettings.json
+
+# Runtime player data
+Data/Accounts/
 
 # Logs
 logs/

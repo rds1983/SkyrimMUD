@@ -10,11 +10,29 @@ The server accepts TCP connections on the host and port configured in `Data/conf
 - Lines are processed on the server's game-loop pulse; input arriving between pulses is queued.
 - Game output uses internal rich-text markup such as `[red]text[/red]`. It is rendered to ANSI SGR color codes before sending, or tags are stripped when color is disabled.
 
-## Session Start
+## Authentication and Character Selection
 
-When a connection is accepted, the server assigns a temporary session name (`Traveler 1`, `Traveler 2`, ...) and starts the session in the room identified by `startRoomId`. The client receives a greeting and an initial room view.
+When a connection is accepted, the server shows the welcome menu unless `defaultPlayer` in `config.json` names an existing character and no active session has an account or character logged in. In that case the first connection enters the world directly as that character. If the configured character cannot be found at startup, a warning is logged and normal login is used.
 
-## Commands
+The welcome menu accepts:
+
+- `1`, `login`, or `l`: log in with an account name and password.
+- `2`, `register`, or `r`: register an account name and password, with confirmation.
+- `q`, `quit`, or `exit`: close the connection.
+
+Account names are 2-20 ASCII letters or digits and start with a letter. Passwords are 4-128 characters. Unknown accounts and incorrect passwords receive the same generic rejection.
+
+After authentication, the main menu shows the account name and accepts:
+
+| Menu input | Behavior |
+| --- | --- |
+| `1` or `play` | Lists the account's characters and prompts for a character number or name. A blank line returns to the main menu. |
+| `2` or `create` | Prompts for a new character name. A blank line cancels back to the main menu. |
+| `q`, `quit`, or `logout` | Logs out and returns to the welcome menu. |
+
+Character names are 2-20 ASCII letters or digits and are unique across all accounts. Entering with a character that is already online asks for confirmation to reconnect. Answering `y` or `yes` saves and disconnects the existing session, then enters the world in the new session at the character's saved room. Answering `n`, `no`, or blank returns to the main menu. The replaced session receives a disconnect notice before its connection closes.
+
+## In-Game Commands
 
 | Command | Aliases | Behavior |
 | --- | --- | --- |
@@ -23,7 +41,7 @@ When a connection is accepted, the server assigns a temporary session name (`Tra
 | `say <message>` | | Sends a message to other characters in the same room. |
 | `help` | `h`, `?` | Lists available commands. |
 | `color` | `colour` | Toggles ANSI color output for the session. |
-| `quit` | `logout` | Ends the session and closes the connection. Must be typed in full. |
+| `quit` | `logout` | Saves the character, closes their transcript log, and returns to the main menu. Must be typed in full. |
 
 Command matching is case-insensitive. Exact aliases take priority. Otherwise a unique prefix of one or more letters selects a command, for example `nor` for north, `lo` for look, and `sa` for say. Ambiguous prefixes are rejected. Direction commands accept prefixes of the six directions. Unknown directions and exits that are not present leave the character in the current room and return an error response.
 
@@ -34,6 +52,13 @@ Command matching is case-insensitive. Exact aliases take priority. Otherwise a u
 - A room view contains the room name and description from JSON, the available exits, and the names of other characters in the room.
 - When multiple characters share a room, they appear in session order in room views and movement notifications.
 
+## Character Persistence
+
+- Accounts and characters are stored as JSON under `Data/Accounts`; see [JSON game data](DataFormat.md).
+- Passwords are hashed with salted PBKDF2-SHA256 and are never stored or logged in plaintext.
+- Character state, including the current room, is saved on quit to the main menu, logout, network disconnect, reconnect takeover, and server shutdown. Logging in again resumes the saved room.
+- While a character is in the world, their input and output are appended to `logs/yyyy-MM-dd.txt` in that character's folder under `Data/Accounts`. Transcripts are timestamped, include `> ` before input lines, and contain no rich-text markup or ANSI codes.
+
 ## Future Refinement
 
-Protocol limits, idle timeouts, rate limiting, prompts, and Telnet negotiation are not yet implemented; they are planned for later server refinement tasks.
+Protocol limits, idle timeouts, rate limiting, and Telnet negotiation are not yet implemented; they are planned for later server refinement tasks.

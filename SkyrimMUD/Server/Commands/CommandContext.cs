@@ -4,16 +4,12 @@ namespace SkyrimMUD.Server.Commands;
 
 internal sealed class CommandContext
 {
-	private readonly MudServer _server;
-
-	public CommandContext(MudServer server, ClientSession session, string command, string argument)
+	public CommandContext(ClientSession session, string command, string argument)
 	{
-		ArgumentNullException.ThrowIfNull(server);
 		ArgumentNullException.ThrowIfNull(session);
 		ArgumentNullException.ThrowIfNull(command);
 		ArgumentNullException.ThrowIfNull(argument);
 
-		_server = server;
 		Session = session;
 		Command = command;
 		Argument = argument;
@@ -33,19 +29,19 @@ internal sealed class CommandContext
 
 	public void WriteLine(string text)
 	{
-		Session.Connection.SendLine(text);
+		Session.SendLine(text);
 	}
 
 	public IReadOnlyList<ClientSession> GetOtherOccupants(Room room)
 	{
-		return _server.GetOtherOccupants(room, Session);
+		return GameContext.Server.GetOtherOccupants(room, Session);
 	}
 
 	public void TellRoom(Room room, string text)
 	{
-		foreach (var occupant in _server.GetOtherOccupants(room, Session))
+		foreach (var occupant in GameContext.Server.GetOtherOccupants(room, Session))
 		{
-			occupant.Connection.SendLine(text);
+			occupant.SendLine(text);
 		}
 	}
 }
