@@ -44,7 +44,11 @@ Data/
 	"startRoomId": 1,
 	"server": {
 		"host": "0.0.0.0",
-		"port": 4000
+		"port": 4000,
+		"maxConnections": 100,
+		"maxInputLength": 512,
+		"idleTimeoutSeconds": 300,
+		"maxCommandsPerSecond": 20
 	}
 }
 ```
@@ -57,10 +61,14 @@ Rules:
 - `server`: required object.
 - `server.host`: required; must be an IP address or `localhost`.
 - `server.port`: required integer from `1` to `65535`.
+- `server.maxConnections`: optional integer from `1` to `10000`; defaults to `100`. Connections beyond this active session limit receive a full-server response and are disconnected.
+- `server.maxInputLength`: optional integer from `1` to `4096`; defaults to `512`. Maximum input line length in bytes, excluding line endings. Longer lines are rejected without executing a command.
+- `server.idleTimeoutSeconds`: optional integer from `0` to `86400`; defaults to `300`. Sessions with no input for this many seconds are disconnected and their character is saved. `0` disables idle timeouts.
+- `server.maxCommandsPerSecond`: optional integer from `1` to `1000`; defaults to `20`. Per-session token bucket limit on accepted input lines. Excess lines are ignored until the bucket refills.
 
 ### Local config overrides
 
-If `config.local.json` exists in the data directory, it is loaded on top of `config.json`: each top-level property it defines replaces the base property of the same name (case-insensitively), while properties it omits keep their `config.json` values. Because top-level properties are replaced whole, a `server` override must include both `host` and `port`. The file is git-ignored for machine-local settings, and the server logs which config file supplied the final values.
+If `config.local.json` exists in the data directory, it is loaded on top of `config.json`: each top-level property it defines replaces the base property of the same name (case-insensitively), while properties it omits keep their `config.json` values. Because top-level properties are replaced whole, a `server` override must include `host`, `port`, and any limit values you want to carry over (omitted optional limit fields use their defaults). The file is git-ignored for machine-local settings, and the server logs which config file supplied the final values.
 
 ## Areas: `world/areas/*.json`
 

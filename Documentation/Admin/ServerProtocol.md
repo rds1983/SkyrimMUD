@@ -7,8 +7,21 @@ The server accepts TCP connections on the host and port configured in `Data/conf
 - UTF-8 text, one command per line.
 - Input lines may end with `\n` or `\r\n`; output lines use `\r\n`.
 - Backspace (`8`) and delete (`127`) remove the last byte from the current input line.
+- Telnet command sequences (`IAC WILL/WONT/DO/DONT` and subnegotiations framed by `IAC SB ... IAC SE`) are consumed and ignored; no Telnet options are negotiated.
 - Lines are processed on the server's game-loop pulse; input arriving between pulses is queued.
+- Input lines longer than `server.maxInputLength` bytes are rejected without executing a command. Accepted input is rate-limited per session by `server.maxCommandsPerSecond`; excess lines are ignored until capacity refills.
 - Game output uses internal rich-text markup such as `[red]text[/red]`. It is rendered to ANSI SGR color codes before sending, or tags are stripped when color is disabled.
+
+## Session Limits and Timeouts
+
+The active config (`config.json` with any `config.local.json` override) controls session limits:
+
+| Setting | Default | Behavior |
+| --- | --- | --- |
+| `server.maxConnections` | `100` | Maximum simultaneous active sessions. Connections above this limit receive a full-server notice and are disconnected. |
+| `server.maxInputLength` | `512` | Maximum input line length in bytes, excluding line endings. Longer lines are rejected without executing a command. |
+| `server.idleTimeoutSeconds` | `300` | Sessions with no input for this long receive an inactivity notice, are disconnected, and have their character saved. `0` disables the timeout. |
+| `server.maxCommandsPerSecond` | `20` | Per-session token bucket refill rate. Excess input lines are ignored with a throttled warning until capacity refills. |
 
 ## Authentication and Character Selection
 
@@ -56,9 +69,5 @@ Command matching is case-insensitive. Exact aliases take priority. Otherwise a u
 
 - Accounts and characters are stored as JSON under `Data/Accounts`; see [JSON game data](DataFormat.md).
 - Passwords are hashed with salted PBKDF2-SHA256 and are never stored or logged in plaintext.
-- Character state, including the current room, is saved on quit to the main menu, logout, network disconnect, reconnect takeover, and server shutdown. Logging in again resumes the saved room.
+- Character state, including the current room, is saved on quit to the main menu, logout, idle timeout, network disconnect, reconnect takeover, and server shutdown. Logging in again resumes the saved room.
 - While a character is in the world, their input and output are appended to `logs/yyyy-MM-dd.txt` in that character's folder under `Data/Accounts`. Transcripts are timestamped, include `> ` before input lines, and contain no rich-text markup or ANSI codes.
-
-## Future Refinement
-
-Protocol limits, idle timeouts, rate limiting, and Telnet negotiation are not yet implemented; they are planned for later server refinement tasks.

@@ -17,7 +17,7 @@ dotnet build SkyrimMUD.slnx
 dotnet test SkyrimMUD.slnx
 ```
 
-Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration, two-phase game-data loading and reference resolution, account and character JSON persistence, direction parsing, server binding, and real TCP server integration using temporary data directories. Server tests assert game state and behavior through published snapshots rather than verbatim reply text.
+Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration, two-phase game-data loading and reference resolution, account and character JSON persistence, direction parsing, server binding, session limits, idle timeouts, command rate limiting, overlong input validation, Telnet framing, multi-client cleanup, player logs, and real TCP server integration using temporary data directories. Server tests assert game state and behavior through published snapshots rather than verbatim reply text.
 
 ## Run
 
@@ -41,15 +41,16 @@ Each game command is implemented as its own class under `SkyrimMUD/Server/Comman
 
 The main thread runs the pulse loop in `MudServer.Run`. On each pulse it:
 
-1. Turns newly accepted TCP connections into sessions.
-2. Drains queued input lines and processes all commands synchronously.
-3. Mutates session and world state.
-4. Queues output for flushing and publishes an immutable state snapshot.
+1. Turns newly accepted TCP connections into sessions, rejecting those above `server.maxConnections`.
+2. Drains queued input lines, enforces length and per-session command rate limits, and processes accepted input synchronously.
+3. Checks idle timeouts, saving and disconnecting expired sessions.
+4. Mutates session and world state.
+5. Queues output for flushing and publishes an immutable state snapshot.
 
-Network helper threads only accept connections, read bytes into per-connection input queues, and write queued output to sockets. They do not access or mutate session or game state. Keep session/world state ownership on the game-loop thread; do not add locks around game data.
+Network helper threads only accept connections, parse incoming bytes into per-connection input queues (stripping Telnet negotiation sequences and enforcing `server.maxInputLength`), and write queued output to sockets. They do not access or mutate session or game state. Keep session/world state ownership on the game-loop thread; do not add locks around game data.
 
 ## Logging
 
-NLog is configured programmatically in `SkyrimMUD/Logging.cs` with a console target named `console`. Rules log `Info` through `Fatal` using the shared layout defined in that file. Unhandled startup exceptions are logged at `Fatal` level and return exit code `1`.
+NLog is configured programmatically in `SkyrimMUD/Logging.cs` with a console target named `console`. Rules log `Info` through `Fatal` using the shared layout defined in that file. Unhandled startup exceptions are logged at `Fatal` level and return exit code `1`. Server logs include session context where available: traveler number, remote endpoint, session/character/account names, connection rejections, idle timeouts, and disconnect reasons.
 
 Each character also has an in-game transcript log under their character folder: `Data/Accounts/<bucket>/<account>/<character>/logs/yyyy-MM-dd.txt`. Input lines are prefixed with `> `, entries carry `HH:mm:ss` timestamps, and rich-text markup and ANSI codes are stripped. A character's log opens when entering the world and closes on quit to the main menu, disconnect, reconnect takeover, or server shutdown. Log write failures are ignored so they cannot interrupt gameplay.

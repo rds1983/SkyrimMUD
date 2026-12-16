@@ -35,9 +35,9 @@ Rules:
   Add account registration/login and character creation/selection with an AbarimMUD2-style main menu, reconnect confirmation, optional `DefaultPlayer` auto-login (with a player notice), required first-argument game-data path, `config.json`/`config.local.json` config layering, per-character transcript logs, and static `GameContext` singletons. Store accounts and player data as JSON, use safe credential handling, save character state on quit/logout/disconnect/reconnect/shutdown, and handle missing or malformed files cleanly.
   Done when tests cover registration, login, character creation, main menu and reconnect flows, default-player auto-login and notice, CLI data path, local config overrides, player logs, save/load round trips, rejected credentials, and malformed data. Player data remains JSON.
 
-- [ ] **T006 — Refine session and server behavior.**
-  Harden the minimal server with configurable limits, idle timeouts, input-size validation, command rate limiting, reliable multi-client cleanup, Telnet negotiation where appropriate, and useful NLog session context. Document the server protocol and session behavior.
-  Done when automated tests cover concurrency, timeouts, limits, and disconnect cleanup, and the protocol documentation is current.
+- [x] **T006 — Refine session and server behavior.**
+  Hardened the server with configurable `maxConnections`, `maxInputLength`, `idleTimeoutSeconds`, and `maxCommandsPerSecond` limits; input-size validation; idle disconnect with character save; per-session command rate limiting; Telnet negotiation/subnegotiation stripping; reliable multi-client cleanup; snapshot rejection tracking; and session-context NLog messages. Documented protocol limits and session behavior.
+  Done when automated tests cover concurrency, timeouts, limits, rejection handling, Telnet framing, snapshot accounting, and disconnect cleanup, and protocol documentation is current.
 
 ## Phase 1 — Core RPG systems and combat
 
@@ -106,8 +106,8 @@ Rules:
   Done when non-admins are rejected, admin actions are audited, reloads validate data before activation, and tests cover the commands.
 
 - [ ] **T022 — Server hardening and operations.**
-  Harden persistence and runtime behavior: atomic/backed-up saves, crash/restart recovery, concurrent-session stress tests, resource cleanup, configurable logging with rotation, metrics or operational log summaries, input/security review, and graceful shutdown/reload.
-  Done when tests include persistence recovery and concurrent client load, logs are operationally useful, and a restart smoke test preserves player state.
+  Harden persistence and runtime behavior: atomic/backed-up saves, crash/restart recovery, concurrent-session stress tests, configurable logging with rotation and retention (including player transcripts), metrics or operational log summaries, security review, and graceful shutdown/reload.
+  Done when tests include persistence recovery and concurrent client load, logs are operationally useful and bounded, and a restart smoke test preserves player state.
 
 - [ ] **T023 — Complete player documentation.**
   Fill `Documentation/Player/` with getting started, commands, connection instructions, progression, combat/resources, inventory, magic, guilds, shops, quests, and world reference.

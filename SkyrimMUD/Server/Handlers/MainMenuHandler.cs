@@ -230,6 +230,7 @@ internal sealed class MainMenuHandler : SessionHandler
 		Session.Name = player.Name;
 		Session.CurrentRoom = room;
 		Session.StartLogging(account, player);
+		GameContext.Server.LogSessionEntered(Session);
 		Session.SetHandler(new GameHandler(Session));
 	}
 }

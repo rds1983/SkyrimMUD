@@ -17,6 +17,16 @@ internal sealed class ClientSession
 
 	public IClientConnection Connection { get; }
 
+	public string RemoteEndPoint { get; set; } = "unknown";
+
+	public DateTimeOffset LastActivityAt { get; set; }
+
+	public DateTimeOffset CommandBudgetUpdatedAt { get; set; }
+
+	public DateTimeOffset LastRateLimitWarningAt { get; set; } = DateTimeOffset.MinValue;
+
+	public double CommandBudget { get; set; }
+
 	public int TravelerNumber { get; }
 
 	public string Name { get; set; }

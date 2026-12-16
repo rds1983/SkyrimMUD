@@ -283,6 +283,204 @@ public class MudServerTests
 		Assert.DoesNotContain("\u001b", logText, StringComparison.Ordinal);
 	}
 
+	[Fact]
+	public async Task Server_rejects_connections_above_max_connections()
+	{
+		await using var fixture = await MudServerFixture.StartAsync(dataDirectory =>
+		{
+			dataDirectory.Write("config.json", """
+				{
+					"gameName": "Test Game",
+					"startRoomId": 1,
+					"server": {
+						"host": "127.0.0.1",
+						"port": 4000,
+						"maxConnections": 2,
+						"maxInputLength": 512,
+						"idleTimeoutSeconds": 300,
+						"maxCommandsPerSecond": 20
+					}
+				}
+				""");
+		});
+
+		using var first = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		using var second = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 2);
+
+		using var third = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var response = await third.ReadUntilAsync(line => !string.IsNullOrWhiteSpace(line));
+		Assert.NotEmpty(response);
+
+		var after = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 2);
+		Assert.Equal(2, after.Sessions.Count);
+		Assert.Contains(
+			fixture.LogTarget.Snapshot(),
+			entry => entry.Contains("connected from", StringComparison.OrdinalIgnoreCase));
+	}
+
+	[Fact]
+	public async Task Idle_timeout_disconnects_inactive_session_and_saves_character()
+	{
+		var clock = new ManualTimeProvider();
+		await using var fixture = await MudServerFixture.StartAsync(
+			dataDirectory => ConfigureDefaultPlayer(dataDirectory, idleTimeoutSeconds: 30),
+			clock);
+
+		using var first = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var entered = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Hero"));
+		var session = Assert.Single(entered.Sessions, entry => entry.Name == "Hero");
+
+		await fixture.ExecuteAsync(first, "north");
+		await fixture.WaitForAsync(snapshot => RoomOf(snapshot, session.TravelerNumber) == 4);
+
+		clock.Advance(TimeSpan.FromSeconds(31));
+		var timedOut = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+		Assert.Empty(timedOut.Sessions);
+		Assert.Contains(
+			fixture.LogTarget.Snapshot(),
+			entry => entry.Contains("timed out", StringComparison.OrdinalIgnoreCase));
+
+		using var second = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var resumed = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Hero" && entry.CurrentRoomId == 4));
+		Assert.Contains(resumed.Sessions, entry => entry.Name == "Hero" && entry.CurrentRoomId == 4);
+	}
+
+	[Fact]
+	public async Task Rate_limit_ignores_excess_commands_until_time_passes()
+	{
+		var clock = new ManualTimeProvider();
+		await using var fixture = await MudServerFixture.StartAsync(
+			dataDirectory => ConfigureDefaultPlayer(dataDirectory, maxCommandsPerSecond: 1),
+			clock);
+
+		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var entered = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Hero"));
+		var session = Assert.Single(entered.Sessions, entry => entry.Name == "Hero");
+		var rejectedBefore = fixture.Server.Snapshot.RejectedInputs;
+
+		await client.SendLinesAsync("east", "west");
+		var limited = await fixture.WaitForAsync(snapshot =>
+			snapshot.RejectedInputs > rejectedBefore && RoomOf(snapshot, session.TravelerNumber) == 3);
+		Assert.Equal(3, RoomOf(limited, session.TravelerNumber));
+
+		clock.Advance(TimeSpan.FromSeconds(1));
+		await fixture.ExecuteAsync(client, "west");
+		var returned = await fixture.WaitForAsync(snapshot => RoomOf(snapshot, session.TravelerNumber) == 1);
+		Assert.Equal(1, RoomOf(returned, session.TravelerNumber));
+	}
+
+	[Fact]
+	public async Task Overlong_input_is_rejected_and_session_remains_usable()
+	{
+		await using var fixture = await MudServerFixture.StartAsync(
+			dataDirectory => ConfigureDefaultPlayer(dataDirectory, maxInputLength: 4));
+
+		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var entered = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Hero"));
+		var session = Assert.Single(entered.Sessions, entry => entry.Name == "Hero");
+
+		await client.ReadUntilAsync(line => line.Contains("west", StringComparison.OrdinalIgnoreCase));
+
+		var rejectedBefore = fixture.Server.Snapshot.RejectedInputs;
+		var processedBefore = fixture.Server.Snapshot.ProcessedCommands;
+		await client.SendLinesAsync("south", "look");
+		var after = await fixture.WaitForAsync(snapshot =>
+			snapshot.RejectedInputs > rejectedBefore
+			&& snapshot.ProcessedCommands > processedBefore);
+		Assert.Equal(1, RoomOf(after, session.TravelerNumber));
+	}
+
+	[Fact]
+	public async Task Telnet_negotiation_bytes_are_ignored_in_command_input()
+	{
+		await using var fixture = await MudServerFixture.StartAsync(
+			dataDirectory => ConfigureDefaultPlayer(dataDirectory));
+
+		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var entered = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Hero"));
+		var session = Assert.Single(entered.Sessions, entry => entry.Name == "Hero");
+
+		var payload = new byte[]
+		{
+			255, 251, 1,
+			255, 253, 3,
+			255, 250, 24, 80, 24, 30, 255, 240,
+			(byte)'n', (byte)'o', (byte)'r', (byte)'t', (byte)'h', (byte)'\r', (byte)'\n'
+		};
+
+		await client.SendRawAsync(payload);
+
+		var moved = await fixture.WaitForAsync(snapshot => RoomOf(snapshot, session.TravelerNumber) == 4);
+		Assert.Equal(4, RoomOf(moved, session.TravelerNumber));
+	}
+
+	[Fact]
+	public async Task Multiple_disconnected_clients_cleanup_removes_only_their_sessions()
+	{
+		await using var fixture = await MudServerFixture.StartAsync();
+		var clients = new List<TestMudClient>();
+		try
+		{
+			for (var index = 0; index < 4; index++)
+			{
+				clients.Add(await TestMudClient.ConnectAsync(fixture.EndPoint));
+			}
+
+			await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 4);
+
+			clients[0].Dispose();
+			clients[2].Dispose();
+			var remaining = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 2);
+			Assert.Equal(2, remaining.Sessions.Count);
+
+			await clients[1].SendAsync("q");
+			await clients[3].SendAsync("q");
+			var empty = await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+			Assert.Empty(empty.Sessions);
+		}
+		finally
+		{
+			foreach (var client in clients)
+			{
+				client.Dispose();
+			}
+		}
+	}
+
+	private static void ConfigureDefaultPlayer(
+		TempDataDirectory dataDirectory,
+		int maxConnections = 100,
+		int maxInputLength = 512,
+		int idleTimeoutSeconds = 300,
+		int maxCommandsPerSecond = 20)
+	{
+		dataDirectory.Write("config.json", $$"""
+			{
+				"gameName": "Test Game",
+				"startRoomId": 1,
+				"defaultPlayer": "Hero",
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000,
+					"maxConnections": {{maxConnections}},
+					"maxInputLength": {{maxInputLength}},
+					"idleTimeoutSeconds": {{idleTimeoutSeconds}},
+					"maxCommandsPerSecond": {{maxCommandsPerSecond}}
+				}
+			}
+			""");
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("defaultaccount", "secret1");
+		store.CreatePlayer(account, "Hero");
+	}
+
 	private static int RoomOf(ServerSnapshot snapshot, int travelerNumber)
 	{
 		return snapshot.Sessions.Single(session => session.TravelerNumber == travelerNumber).CurrentRoomId;
@@ -351,7 +549,9 @@ public class MudServerTests
 			return client;
 		}
 
-		public static async Task<MudServerFixture> StartAsync(Action<TempDataDirectory>? configure = null)
+		public static async Task<MudServerFixture> StartAsync(
+			Action<TempDataDirectory>? configure = null,
+			TimeProvider? timeProvider = null)
 		{
 			var dataDirectory = new TempDataDirectory();
 			dataDirectory.WriteValidGame();
@@ -361,7 +561,7 @@ public class MudServerTests
 			GameContext.Accounts = new AccountStore(data);
 			var logTarget = new TestLogTarget();
 			var logger = logTarget.CreateLogger();
-			var server = new MudServer(IPAddress.Loopback, 0, logger);
+			var server = new MudServer(IPAddress.Loopback, 0, logger, timeProvider);
 			var cancellation = new CancellationTokenSource();
 			var runTask = Task.Run(() => server.Run(cancellation.Token));
 			var fixture = new MudServerFixture(dataDirectory, logTarget, server, cancellation, runTask);

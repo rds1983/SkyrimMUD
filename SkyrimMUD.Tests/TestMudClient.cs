@@ -44,6 +44,13 @@ internal sealed class TestMudClient : IDisposable
 		}
 	}
 
+	public async Task SendRawAsync(byte[] bytes)
+	{
+		var stream = _client.GetStream();
+		await stream.WriteAsync(bytes);
+		await stream.FlushAsync();
+	}
+
 	public async Task<string[]> ReadUntilAsync(Func<string, bool> predicate)
 	{
 		var lines = new List<string>();

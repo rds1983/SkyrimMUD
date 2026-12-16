@@ -18,6 +18,7 @@ public sealed class MudServer
 	private readonly IPAddress _address;
 	private readonly int _port;
 	private readonly ILogger _logger;
+	private readonly TimeProvider _timeProvider;
 	private readonly ConcurrentQueue<TcpClient> _newClients = new();
 	private readonly List<ClientSession> _sessions = [];
 	private readonly List<Task> _cleanupTasks = [];
@@ -25,13 +26,14 @@ public sealed class MudServer
 	private CancellationTokenSource? _acceptCts;
 	private Task? _acceptTask;
 	private volatile bool _stopping;
-	private volatile ServerSnapshot _snapshot = new(0, Array.Empty<SessionSnapshot>());
+	private volatile ServerSnapshot _snapshot = new(0, Array.Empty<SessionSnapshot>(), 0);
 	private volatile IPEndPoint? _localEndPoint;
 	private int _nextTravelerNumber;
 	private long _processedCommands;
+	private long _rejectedInputs;
 	private bool _started;
 
-	public MudServer(IPAddress address, int port, ILogger logger)
+	public MudServer(IPAddress address, int port, ILogger logger, TimeProvider? timeProvider = null)
 	{
 		ArgumentNullException.ThrowIfNull(address);
 		ArgumentOutOfRangeException.ThrowIfNegative(port);
@@ -40,6 +42,7 @@ public sealed class MudServer
 		_address = address;
 		_port = port;
 		_logger = logger;
+		_timeProvider = timeProvider ?? TimeProvider.System;
 		GameContext.Server = this;
 		ResolveDefaultPlayer();
 		_commands = CreateCommands();
@@ -47,6 +50,12 @@ public sealed class MudServer
 			"Loaded {AccountCount} account(s) and {PlayerCount} character(s).",
 			Accounts.AccountCount,
 			Accounts.PlayerCount);
+		_logger.Info(
+			"Server limits: maxConnections={MaxConnections}, maxInputLength={MaxInputLength}, idleTimeoutSeconds={IdleTimeoutSeconds}, maxCommandsPerSecond={MaxCommandsPerSecond}.",
+			Data.Config.Server.MaxConnections,
+			Data.Config.Server.MaxInputLength,
+			Data.Config.Server.IdleTimeoutSeconds,
+			Data.Config.Server.MaxCommandsPerSecond);
 	}
 
 	public IPEndPoint? LocalEndPoint => _localEndPoint;
@@ -85,6 +94,7 @@ public sealed class MudServer
 				var started = Stopwatch.GetTimestamp();
 				AddNewSessions();
 				ProcessInput();
+				CheckIdleTimeouts();
 				FlushOutput();
 				PublishSnapshot();
 				var remaining = Pulse - Stopwatch.GetElapsedTime(started);
@@ -134,14 +144,34 @@ public sealed class MudServer
 
 	private void AddNewSessions()
 	{
+		var serverConfig = Data.Config.Server;
 		while (!_stopping && _newClients.TryDequeue(out var client))
 		{
 			var remoteEndPoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
-			var connection = new TcpClientConnection(client);
+			var connection = new TcpClientConnection(client, serverConfig.MaxInputLength);
+			if (_sessions.Count(session => session.IsActive) >= serverConfig.MaxConnections)
+			{
+				_logger.Warn(
+					"Rejected connection from {RemoteEndPoint}: maxConnections {MaxConnections} reached.",
+					remoteEndPoint,
+					serverConfig.MaxConnections);
+				connection.SendLine("[red]Server is full. Try again later.[/red]");
+				_cleanupTasks.Add(FlushAndDisposeAsync(connection));
+				continue;
+			}
+
 			var version = ++_nextTravelerNumber;
 			var session = new ClientSession(connection, version);
+			session.RemoteEndPoint = remoteEndPoint;
+			var now = _timeProvider.GetUtcNow();
+			session.LastActivityAt = now;
+			session.CommandBudgetUpdatedAt = now;
+			session.CommandBudget = serverConfig.MaxCommandsPerSecond;
 			_sessions.Add(session);
-			_logger.Info("Client {Traveler} connected from {RemoteEndPoint}", session.Name, remoteEndPoint);
+			_logger.Info(
+				"Client {TravelerNumber} connected from {RemoteEndPoint}",
+				session.TravelerNumber,
+				session.RemoteEndPoint);
 
 			var defaultPlayer = GetDefaultPlayerForNewSession();
 			if (defaultPlayer?.Account is { } account)
@@ -169,16 +199,85 @@ public sealed class MudServer
 				continue;
 			}
 
-			while (session.IsActive && session.Connection.TryTakeLine() is { } line)
+			while (session.IsActive && session.Connection.TryTakeInput() is { } input)
 			{
+				var now = _timeProvider.GetUtcNow();
+				session.LastActivityAt = now;
+				if (input.TooLong)
+				{
+					_rejectedInputs++;
+					session.SendLine($"[red]Input line exceeds {Data.Config.Server.MaxInputLength} bytes.[/red]");
+					continue;
+				}
+
+				if (!TryConsumeCommand(session, now))
+				{
+					_rejectedInputs++;
+					NotifyRateLimit(session, now);
+					continue;
+				}
+
 				_processedCommands++;
-				session.Process(line);
+				session.Process(input.Text);
 			}
 
 			if (!session.Connection.IsConnected)
 			{
 				session.End();
 			}
+		}
+	}
+
+	private bool TryConsumeCommand(ClientSession session, DateTimeOffset now)
+	{
+		var limit = Data.Config.Server.MaxCommandsPerSecond;
+		var elapsedSeconds = Math.Max(0d, (now - session.CommandBudgetUpdatedAt).TotalSeconds);
+		session.CommandBudget = Math.Min(limit, session.CommandBudget + elapsedSeconds * limit);
+		session.CommandBudgetUpdatedAt = now;
+		if (session.CommandBudget < 1d)
+		{
+			return false;
+		}
+
+		session.CommandBudget -= 1d;
+		return true;
+	}
+
+	private void NotifyRateLimit(ClientSession session, DateTimeOffset now)
+	{
+		if (now - session.LastRateLimitWarningAt < TimeSpan.FromSeconds(1))
+		{
+			return;
+		}
+
+		session.LastRateLimitWarningAt = now;
+		session.SendLine("[red]You are sending commands too quickly. Please slow down.[/red]");
+	}
+
+	private void CheckIdleTimeouts()
+	{
+		var idleTimeoutSeconds = Data.Config.Server.IdleTimeoutSeconds;
+		if (idleTimeoutSeconds <= 0)
+		{
+			return;
+		}
+
+		var timeout = TimeSpan.FromSeconds(idleTimeoutSeconds);
+		var now = _timeProvider.GetUtcNow();
+		foreach (var session in _sessions)
+		{
+			if (!session.IsActive || now - session.LastActivityAt < timeout)
+			{
+				continue;
+			}
+
+			_logger.Info(
+				"Client {TravelerNumber} ({SessionName}) timed out after {IdleTimeoutSeconds}s of inactivity.",
+				session.TravelerNumber,
+				session.Name,
+				idleTimeoutSeconds);
+			session.SendLine("[red]Disconnected due to inactivity.[/red]");
+			session.End();
 		}
 	}
 
@@ -195,6 +294,10 @@ public sealed class MudServer
 	internal void DisconnectForReconnect(ClientSession session)
 	{
 		SavePlayerState(session);
+		_logger.Info(
+			"Client {TravelerNumber} disconnected for reconnect takeover of {CharacterName}.",
+			session.TravelerNumber,
+			session.Player?.Name);
 		session.StopLogging();
 		session.Player = null;
 		session.Account = null;
@@ -217,7 +320,12 @@ public sealed class MudServer
 		}
 		catch (Exception exception)
 		{
-			_logger.Error(exception, "Failed to save character {Character}.", player.Name);
+			_logger.Error(
+				exception,
+				"Failed to save character {Character} for account {AccountName} (client {TravelerNumber}).",
+				player.Name,
+				session.Account.Name,
+				session.TravelerNumber);
 		}
 	}
 
@@ -270,10 +378,24 @@ public sealed class MudServer
 		session.CurrentRoom = Data.Rooms.TryGetValue(player.CurrentRoomId, out var savedRoom)
 			? savedRoom
 			: Data.Config.StartRoom;
-		_logger.Info("Auto-playing default player {Player}.", player.Name);
+		_logger.Info(
+			"Client {TravelerNumber} auto-playing DefaultPlayer {Player}.",
+			session.TravelerNumber,
+			player.Name);
 		session.StartLogging(account, player);
 		session.SendLine("[gray]Auto-login as " + player.Name + " (DefaultPlayer).[/gray]");
+		LogSessionEntered(session);
 		session.SetHandler(new GameHandler(session));
+	}
+
+	internal void LogSessionEntered(ClientSession session)
+	{
+		_logger.Info(
+			"Client {TravelerNumber} entered the world as {CharacterName} (account {AccountName}) in room {RoomId}.",
+			session.TravelerNumber,
+			session.Player?.Name,
+			session.Account?.Name,
+			session.CurrentRoom.Id);
 	}
 
 	internal ClientSession[] GetOtherOccupants(Room room, ClientSession except)
@@ -308,7 +430,11 @@ public sealed class MudServer
 				SavePlayerState(session);
 				session.StopLogging();
 				_sessions.RemoveAt(index);
-				_logger.Info("Client {Traveler} disconnected", session.Name);
+				_logger.Info(
+					"Client {TravelerNumber} ({RemoteEndPoint}) disconnected as {SessionName}.",
+					session.TravelerNumber,
+					session.RemoteEndPoint,
+					session.Name);
 				_cleanupTasks.Add(FlushAndDisposeAsync(session.Connection));
 				continue;
 			}
@@ -331,7 +457,7 @@ public sealed class MudServer
 			.Where(s => s.IsActive)
 			.Select(s => new SessionSnapshot(s.TravelerNumber, s.Name, s.CurrentRoom.Id))
 			.ToArray();
-		_snapshot = new ServerSnapshot(_processedCommands, sessions);
+		_snapshot = new ServerSnapshot(_processedCommands, sessions, _rejectedInputs);
 	}
 
 	private async Task FlushAndDisposeAsync(IClientConnection connection)
@@ -399,7 +525,11 @@ public sealed class MudServer
 		{
 			SavePlayerState(session);
 			session.StopLogging();
-			_logger.Info("Client {Traveler} disconnected", session.Name);
+			_logger.Info(
+				"Client {TravelerNumber} ({RemoteEndPoint}) disconnected during shutdown as {SessionName}.",
+				session.TravelerNumber,
+				session.RemoteEndPoint,
+				session.Name);
 			session.End();
 			cleanupTasks.Add(DisposeConnectionAsync(session.Connection));
 		}
@@ -424,7 +554,7 @@ public sealed class MudServer
 		_acceptTask = null;
 		_listener = null;
 		_localEndPoint = null;
-		_snapshot = new ServerSnapshot(_processedCommands, Array.Empty<SessionSnapshot>());
+		_snapshot = new ServerSnapshot(_processedCommands, Array.Empty<SessionSnapshot>(), _rejectedInputs);
 		_logger.Info("Server stopped");
 	}
 }

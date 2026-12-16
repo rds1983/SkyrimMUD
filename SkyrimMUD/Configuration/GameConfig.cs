@@ -25,4 +25,12 @@ public sealed class ServerConfig
 	public required string Host { get; init; }
 
 	public required int Port { get; init; }
+
+	public int MaxConnections { get; init; } = 100;
+
+	public int MaxInputLength { get; init; } = 512;
+
+	public int IdleTimeoutSeconds { get; init; } = 300;
+
+	public int MaxCommandsPerSecond { get; init; } = 20;
 }

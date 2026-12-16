@@ -136,6 +136,26 @@ public static class GameDataLoader
 			{
 				errors.Add($"{displayPath}: server.port must be between 1 and 65535 (got {config.Server.Port}).");
 			}
+
+			if (config.Server.MaxConnections is < 1 or > 10000)
+			{
+				errors.Add($"{displayPath}: server.maxConnections must be between 1 and 10000 (got {config.Server.MaxConnections}).");
+			}
+
+			if (config.Server.MaxInputLength is < 1 or > 4096)
+			{
+				errors.Add($"{displayPath}: server.maxInputLength must be between 1 and 4096 (got {config.Server.MaxInputLength}).");
+			}
+
+			if (config.Server.IdleTimeoutSeconds is < 0 or > 86400)
+			{
+				errors.Add($"{displayPath}: server.idleTimeoutSeconds must be between 0 and 86400 (got {config.Server.IdleTimeoutSeconds}).");
+			}
+
+			if (config.Server.MaxCommandsPerSecond is < 1 or > 1000)
+			{
+				errors.Add($"{displayPath}: server.maxCommandsPerSecond must be between 1 and 1000 (got {config.Server.MaxCommandsPerSecond}).");
+			}
 		}
 
 		return config;

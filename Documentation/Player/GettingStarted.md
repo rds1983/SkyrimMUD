@@ -36,7 +36,9 @@ Most commands can be shortened to a unique prefix, such as `nor` for north, `lo`
 
 ## Progress and Saving
 
-Character progress, including the current room, is saved when you quit to the main menu, disconnect, are replaced by a reconnect, and when the server shuts down. Logging in again resumes in the saved room. From the main menu, `q` logs out to the welcome menu, and `q` at the welcome menu closes the connection.
+Character progress, including the current room, is saved when you quit to the main menu, disconnect, are replaced by a reconnect, time out from inactivity, and when the server shuts down. Logging in again resumes in the saved room. From the main menu, `q` logs out to the welcome menu, and `q` at the welcome menu closes the connection.
+
+By default an inactive connection is disconnected after 5 minutes without input, saving your character. Overly long input lines and messages sent too quickly may be rejected; wait briefly and try again.
 
 ## Example Session
 

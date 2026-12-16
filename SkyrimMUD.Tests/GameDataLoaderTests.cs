@@ -298,6 +298,113 @@ public class GameDataLoaderTests
 	}
 
 	[Fact]
+	public void Load_uses_server_limit_defaults_when_omitted()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal(100, data.Config.Server.MaxConnections);
+		Assert.Equal(512, data.Config.Server.MaxInputLength);
+		Assert.Equal(300, data.Config.Server.IdleTimeoutSeconds);
+		Assert.Equal(20, data.Config.Server.MaxCommandsPerSecond);
+	}
+
+	[Fact]
+	public void Load_reads_server_limit_settings()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", """
+			{
+				"gameName": "Test Game",
+				"startRoomId": 1,
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000,
+					"maxConnections": 7,
+					"maxInputLength": 128,
+					"idleTimeoutSeconds": 45,
+					"maxCommandsPerSecond": 3
+				}
+			}
+			""");
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal(7, data.Config.Server.MaxConnections);
+		Assert.Equal(128, data.Config.Server.MaxInputLength);
+		Assert.Equal(45, data.Config.Server.IdleTimeoutSeconds);
+		Assert.Equal(3, data.Config.Server.MaxCommandsPerSecond);
+	}
+
+	[Theory]
+	[InlineData(1, 1, 0, 1)]
+	[InlineData(10000, 4096, 86400, 1000)]
+	public void Load_accepts_server_limit_boundaries(
+		int maxConnections,
+		int maxInputLength,
+		int idleTimeoutSeconds,
+		int maxCommandsPerSecond)
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", $$"""
+			{
+				"gameName": "Test Game",
+				"startRoomId": 1,
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000,
+					"maxConnections": {{maxConnections}},
+					"maxInputLength": {{maxInputLength}},
+					"idleTimeoutSeconds": {{idleTimeoutSeconds}},
+					"maxCommandsPerSecond": {{maxCommandsPerSecond}}
+				}
+			}
+			""");
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal(maxConnections, data.Config.Server.MaxConnections);
+		Assert.Equal(maxInputLength, data.Config.Server.MaxInputLength);
+		Assert.Equal(idleTimeoutSeconds, data.Config.Server.IdleTimeoutSeconds);
+		Assert.Equal(maxCommandsPerSecond, data.Config.Server.MaxCommandsPerSecond);
+	}
+
+	[Theory]
+	[InlineData("maxConnections", 0)]
+	[InlineData("maxConnections", 10001)]
+	[InlineData("maxInputLength", 0)]
+	[InlineData("maxInputLength", 4097)]
+	[InlineData("idleTimeoutSeconds", -1)]
+	[InlineData("idleTimeoutSeconds", 86401)]
+	[InlineData("maxCommandsPerSecond", 0)]
+	[InlineData("maxCommandsPerSecond", 1001)]
+	public void Load_reports_invalid_server_limits(string field, int value)
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", $$"""
+			{
+				"gameName": "Test Game",
+				"startRoomId": 1,
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000,
+					"{{field}}": {{value}}
+				}
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith($"config.json: server.{field} must be ", error);
+	}
+
+	[Fact]
 	public void Load_reports_missing_data_directory()
 	{
 		var missingDirectory = Path.Combine(Path.GetTempPath(), $"SkyrimMUD.Tests-missing-{Guid.NewGuid():N}");

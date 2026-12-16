@@ -7,11 +7,29 @@ namespace SkyrimMUD.Server;
 
 internal sealed class TcpClientConnection : IClientConnection
 {
+	private const byte Iac = 255;
+	private const byte Dont = 254;
+	private const byte Do = 253;
+	private const byte Wont = 252;
+	private const byte Will = 251;
+	private const byte Sb = 250;
+	private const byte Se = 240;
+
+	private enum InputState
+	{
+		Data,
+		Iac,
+		NegotiationOption,
+		Subnegotiation,
+		SubnegotiationIac
+	}
+
 	private readonly TcpClient _client;
 	private readonly Stream _stream;
+	private readonly int _maxInputLength;
 	private readonly CancellationTokenSource _readCts = new();
 	private readonly Task _readTask;
-	private readonly ConcurrentQueue<string> _inputLines = new();
+	private readonly ConcurrentQueue<ClientInput> _inputLines = new();
 	private readonly List<byte> _lineBytes = [];
 	private readonly byte[] _readBuffer = new byte[1024];
 	private readonly StringBuilder _output = new();
@@ -19,10 +37,14 @@ internal sealed class TcpClientConnection : IClientConnection
 	private readonly SemaphoreSlim _writeLock = new(1, 1);
 	private volatile bool _connected = true;
 	private bool _skipLf;
+	private bool _lineTooLong;
+	private InputState _inputState = InputState.Data;
 
-	public TcpClientConnection(TcpClient client)
+	public TcpClientConnection(TcpClient client, int maxInputLength)
 	{
 		_client = client ?? throw new ArgumentNullException(nameof(client));
+		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxInputLength);
+		_maxInputLength = maxInputLength;
 		_stream = client.GetStream();
 		_readTask = Task.Run(PumpInputAsync);
 	}
@@ -31,9 +53,9 @@ internal sealed class TcpClientConnection : IClientConnection
 
 	public bool IsConnected => _connected;
 
-	public string? TryTakeLine()
+	public ClientInput? TryTakeInput()
 	{
-		return _inputLines.TryDequeue(out var line) ? line : null;
+		return _inputLines.TryDequeue(out var input) ? input : null;
 	}
 
 	public void Send(string text)
@@ -137,6 +159,61 @@ internal sealed class TcpClientConnection : IClientConnection
 
 	private void ProcessByte(byte value)
 	{
+		switch (_inputState)
+		{
+			case InputState.Data:
+				if (value == Iac)
+				{
+					_inputState = InputState.Iac;
+					return;
+				}
+
+				ProcessDataByte(value);
+				return;
+			case InputState.Iac:
+				ProcessTelnetCommand(value);
+				return;
+			case InputState.NegotiationOption:
+				_inputState = InputState.Data;
+				return;
+			case InputState.Subnegotiation:
+				if (value == Iac)
+				{
+					_inputState = InputState.SubnegotiationIac;
+				}
+
+				return;
+			case InputState.SubnegotiationIac:
+				_inputState = value == Se ? InputState.Data : InputState.Subnegotiation;
+				return;
+		}
+	}
+
+	private void ProcessTelnetCommand(byte command)
+	{
+		switch (command)
+		{
+			case Iac:
+				_inputState = InputState.Data;
+				ProcessDataByte(Iac);
+				return;
+			case Will:
+			case Wont:
+			case Do:
+			case Dont:
+				_inputState = InputState.NegotiationOption;
+				return;
+			case Sb:
+				_inputState = InputState.Subnegotiation;
+				return;
+			default:
+				_inputState = InputState.Data;
+				return;
+		}
+	}
+
+	private void ProcessDataByte(byte value)
+	{
 		if (value == (byte)'\r')
 		{
 			EnqueueCurrentLine();
@@ -160,7 +237,7 @@ internal sealed class TcpClientConnection : IClientConnection
 
 		if (value is 8 or 127)
 		{
-			if (_lineBytes.Count > 0)
+			if (!_lineTooLong && _lineBytes.Count > 0)
 			{
 				_lineBytes.RemoveAt(_lineBytes.Count - 1);
 			}
@@ -170,13 +247,22 @@ internal sealed class TcpClientConnection : IClientConnection
 
 		if (value >= 32)
 		{
-			_lineBytes.Add(value);
+			if (_lineBytes.Count >= _maxInputLength)
+			{
+				_lineTooLong = true;
+			}
+			else
+			{
+				_lineBytes.Add(value);
+			}
 		}
 	}
 
 	private void EnqueueCurrentLine()
 	{
-		_inputLines.Enqueue(Encoding.UTF8.GetString(_lineBytes.ToArray()));
+		var text = _lineTooLong ? string.Empty : Encoding.UTF8.GetString(_lineBytes.ToArray());
+		_inputLines.Enqueue(new ClientInput(text, _lineTooLong));
 		_lineBytes.Clear();
+		_lineTooLong = false;
 	}
 }
