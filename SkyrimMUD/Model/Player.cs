@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using SkyrimMUD.Gameplay;
 
 namespace SkyrimMUD.Model;
 
@@ -12,6 +13,8 @@ public sealed class Player
 
 	public DateTime? LastLoginAtUtc { get; set; }
 
+	public CharacterAttributePoints AttributePoints { get; set; } = new();
+
 	[JsonIgnore]
 	public Account? Account { get; set; }
 
@@ -23,6 +26,13 @@ public sealed class Player
 			throw new GameActionException(
 				$"Invalid character name. Use {NameRules.MinLength}-{NameRules.MaxLength} letters or digits.");
 		}
+
+		if (AttributePoints is null)
+		{
+			throw new GameActionException($"Character '{Name}' has invalid attribute points.");
+		}
+
+		AttributePoints.Validate();
 
 		if (CurrentRoomId <= 0)
 		{

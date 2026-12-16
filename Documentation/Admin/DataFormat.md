@@ -8,6 +8,8 @@ All game configuration and content lives under the `Data/` folder as JSON. At st
 Data/
 	config.json
 	config.local.json
+	character-rules.json
+	skills.json
 	world/
 		areas/
 			starter-area.json
@@ -16,6 +18,8 @@ Data/
 
 - `config.json` contains game and server configuration.
 - `config.local.json` is an optional, git-ignored local override for `config.json`.
+- `character-rules.json` contains character attribute, regeneration, offense, defense, and resistance rules.
+- `skills.json` contains skill groups and skill definitions.
 - `world/areas/` contains one area per top-level `.json` file. At least one area file is required.
 
 ## Serializer Conventions
@@ -69,6 +73,88 @@ Rules:
 ### Local config overrides
 
 If `config.local.json` exists in the data directory, it is loaded on top of `config.json`: each top-level property it defines replaces the base property of the same name (case-insensitively), while properties it omits keep their `config.json` values. Because top-level properties are replaced whole, a `server` override must include `host`, `port`, and any limit values you want to carry over (omitted optional limit fields use their defaults). The file is git-ignored for machine-local settings, and the server logs which config file supplied the final values.
+
+## Character Rules: `character-rules.json`
+
+```json
+{
+	"attributes": {
+		"baseHealth": 100,
+		"healthPerPoint": 10,
+		"baseMagicka": 100,
+		"magickaPerPoint": 5,
+		"baseStamina": 100,
+		"staminaPerPoint": 10
+	},
+	"regeneration": {
+		"healthPercentPerMinute": 0,
+		"magickaPercentPerMinute": 2,
+		"staminaPercentPerMinute": 5
+	},
+	"offense": {
+		"baseAttackPower": 10,
+		"baseCriticalChancePercent": 5
+	},
+	"defense": {
+		"baseArmor": 0,
+		"baseDefense": 0
+	},
+	"resistances": {
+		"baseMagicResistancePercent": 0,
+		"baseFireResistancePercent": 0,
+		"baseFrostResistancePercent": 0,
+		"baseShockResistancePercent": 0,
+		"basePoisonResistancePercent": 0,
+		"maximumPercent": 85
+	}
+}
+```
+
+Rules:
+
+- Every field is required.
+- `attributes.baseHealth`, `baseMagicka`, and `baseStamina` must be positive integers; `healthPerPoint`, `magickaPerPoint`, and `staminaPerPoint` must be positive integers added per allocated attribute point.
+- `regeneration.*PercentPerMinute` must be non-negative. A value of `0` disables natural regeneration for that resource; Requiem-style settings keep health regeneration at zero.
+- `offense.baseAttackPower` must be non-negative; `offense.baseCriticalChancePercent` must be between `0` and `100`.
+- `defense.baseArmor` and `defense.baseDefense` must be non-negative.
+- Resistance base percentages must be between `-100` and `100` (negative values represent weakness); `resistances.maximumPercent` must be between `0` and `100` and caps derived resistances.
+- Derived maximum resources add `attributePoints * perPoint` plus modifiers to the base value and clamp to at least `1`. Regeneration and derived offense/defense values clamp to non-negative; critical chance clamps to `0-100`; resistances cap at `maximumPercent` while weaknesses may be negative.
+
+## Skills: `skills.json`
+
+```json
+{
+	"groups": [
+		{
+			"id": "combat",
+			"name": "Combat"
+		},
+		{
+			"id": "magic",
+			"name": "Magic"
+		}
+	],
+	"skills": [
+		{
+			"id": "one-handed",
+			"name": "One-Handed",
+			"group": "combat"
+		},
+		{
+			"id": "destruction",
+			"name": "Destruction",
+			"group": "magic"
+		}
+	]
+}
+```
+
+Rules:
+
+- `groups` and `skills` are required and each must contain at least one entry.
+- Group and skill IDs are unique slugs matching `[a-z0-9]+(?:-[a-z0-9]+)*`; names are required and cannot be blank.
+- Each skill's `group` is required and must reference a declared skill group. Group references are resolved during the second loading phase; unknown groups are reported as `skills.json` errors.
+- The shipped catalogue uses the Requiem-style skill groups Combat, Magic, and Stealth.
 
 ## Areas: `world/areas/*.json`
 
@@ -135,18 +221,18 @@ Accounts/
 
 - Directory names are trimmed and lowercased; `<bucket>` is the first character of the normalized account name.
 - `account.json` contains `name`, `passwordHash`, `createdAtUtc`, and `lastLoginAtUtc`. Passwords are stored only as salted PBKDF2-SHA256 hashes (`pbkdf2-sha256$<iterations>$<salt>$<hash>`).
-- `player.json` contains `name`, `currentRoomId`, `createdAtUtc`, and `lastLoginAtUtc`. The owning account is defined by the directory, not repeated in the file.
+- `player.json` contains `name`, `currentRoomId`, `createdAtUtc`, `lastLoginAtUtc`, and `attributePoints` (`health`, `magicka`, and `stamina` allocated point counts, defaulting to zero when omitted). The owning account is defined by the directory, not repeated in the file.
 - `logs/yyyy-MM-dd.txt` is the character's daily in-game transcript. Entries are timestamped (`HH:mm:ss`), input lines are prefixed with `> `, and rich-text markup and ANSI codes are removed. Logs are written only while the character is in the world.
 - Account names are 2-20 ASCII letters or digits and must start with a letter. Character names are 2-20 ASCII letters or digits. Names are unique case-insensitively. Passwords are 4-128 characters.
-- Account and character files are optional at startup: a missing `Accounts` directory means no accounts exist yet. Malformed JSON, duplicate names, invalid password hashes, and character files whose `currentRoomId` does not exist are reported as file-scoped load errors.
+- Account and character files are optional at startup: a missing `Accounts` directory means no accounts exist yet. Malformed JSON, duplicate names, invalid password hashes, negative attribute points, and character files whose `currentRoomId` does not exist are reported as file-scoped load errors.
 - Character state, including the current room, is saved on quit to the main menu, logout, disconnect, reconnect takeover, and server shutdown.
 
 ## Loading Phases
 
 `SkyrimMUD/Data/GameDataLoader.cs` loads data in two phases.
 
-1. **Object loading.** It deserializes `config.json` (with `config.local.json` overlaid when present) and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID. Structural validation checks config fields, area IDs and room ID ranges, room IDs, names, descriptions, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
-2. **Reference resolution.** The starting room and every room exit are resolved to the canonical `Room` objects loaded in phase 1. Unknown start room IDs, unknown exit targets, non-positive exit destinations, self-exits, and exits to rooms outside the loaded world are reported as errors. Loading fails if any reference cannot be resolved.
+1. **Object loading.** It deserializes `config.json` (with `config.local.json` overlaid when present), `character-rules.json`, `skills.json`, and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID. Structural validation checks config fields, character rules, skill groups and definitions, area IDs and room ID ranges, room IDs, names, descriptions, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
+2. **Reference resolution.** The starting room, every room exit, and every skill's skill group are resolved to the canonical objects loaded in phase 1. Unknown start room IDs, unknown exit targets, non-positive exit destinations, self-exits, exits to rooms outside the loaded world, and unknown skill groups are reported as errors. Loading fails if any reference cannot be resolved.
 
 `GameDataLoadException` exposes each collected error through `Errors` and includes them in the exception message.
 

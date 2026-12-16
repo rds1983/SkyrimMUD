@@ -1,0 +1,108 @@
+{
+	"groups": [
+		{
+			"id": "combat",
+			"name": "Combat"
+		},
+		{
+			"id": "magic",
+			"name": "Magic"
+		},
+		{
+			"id": "stealth",
+			"name": "Stealth"
+		}
+	],
+	"skills": [
+		{
+			"id": "archery",
+			"name": "Archery",
+			"group": "combat"
+		},
+		{
+			"id": "block",
+			"name": "Block",
+			"group": "combat"
+		},
+		{
+			"id": "heavy-armor",
+			"name": "Heavy Armor",
+			"group": "combat"
+		},
+		{
+			"id": "one-handed",
+			"name": "One-Handed",
+			"group": "combat"
+		},
+		{
+			"id": "smithing",
+			"name": "Smithing",
+			"group": "combat"
+		},
+		{
+			"id": "two-handed",
+			"name": "Two-Handed",
+			"group": "combat"
+		},
+		{
+			"id": "alteration",
+			"name": "Alteration",
+			"group": "magic"
+		},
+		{
+			"id": "conjuration",
+			"name": "Conjuration",
+			"group": "magic"
+		},
+		{
+			"id": "destruction",
+			"name": "Destruction",
+			"group": "magic"
+		},
+		{
+			"id": "enchanting",
+			"name": "Enchanting",
+			"group": "magic"
+		},
+		{
+			"id": "illusion",
+			"name": "Illusion",
+			"group": "magic"
+		},
+		{
+			"id": "restoration",
+			"name": "Restoration",
+			"group": "magic"
+		},
+		{
+			"id": "alchemy",
+			"name": "Alchemy",
+			"group": "stealth"
+		},
+		{
+			"id": "light-armor",
+			"name": "Light Armor",
+			"group": "stealth"
+		},
+		{
+			"id": "lockpicking",
+			"name": "Lockpicking",
+			"group": "stealth"
+		},
+		{
+			"id": "pickpocket",
+			"name": "Pickpocket",
+			"group": "stealth"
+		},
+		{
+			"id": "sneak",
+			"name": "Sneak",
+			"group": "stealth"
+		},
+		{
+			"id": "speech",
+			"name": "Speech",
+			"group": "stealth"
+		}
+	]
+}

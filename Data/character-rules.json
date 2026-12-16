@@ -1,0 +1,31 @@
+{
+	"attributes": {
+		"baseHealth": 100,
+		"healthPerPoint": 10,
+		"baseMagicka": 100,
+		"magickaPerPoint": 5,
+		"baseStamina": 100,
+		"staminaPerPoint": 10
+	},
+	"regeneration": {
+		"healthPercentPerMinute": 0,
+		"magickaPercentPerMinute": 2,
+		"staminaPercentPerMinute": 5
+	},
+	"offense": {
+		"baseAttackPower": 10,
+		"baseCriticalChancePercent": 5
+	},
+	"defense": {
+		"baseArmor": 0,
+		"baseDefense": 0
+	},
+	"resistances": {
+		"baseMagicResistancePercent": 0,
+		"baseFireResistancePercent": 0,
+		"baseFrostResistancePercent": 0,
+		"baseShockResistancePercent": 0,
+		"basePoisonResistancePercent": 0,
+		"maximumPercent": 85
+	}
+}

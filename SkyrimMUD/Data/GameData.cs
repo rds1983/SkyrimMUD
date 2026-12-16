@@ -1,4 +1,5 @@
 using SkyrimMUD.Configuration;
+using SkyrimMUD.Gameplay;
 using SkyrimMUD.World;
 
 namespace SkyrimMUD.Data;
@@ -10,6 +11,12 @@ public sealed class GameData
 	public required string ConfigFileUsed { get; init; }
 
 	public required GameConfig Config { get; init; }
+
+	public required CharacterRules CharacterRules { get; init; }
+
+	public required IReadOnlyDictionary<string, SkillGroupDefinition> SkillGroups { get; init; }
+
+	public required IReadOnlyDictionary<string, SkillDefinition> Skills { get; init; }
 
 	public required IReadOnlyList<Area> Areas { get; init; }
 

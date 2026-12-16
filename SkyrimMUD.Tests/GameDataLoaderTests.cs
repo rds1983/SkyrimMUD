@@ -204,6 +204,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/area-a.json", """
 			{
 				"id": "area-a",
@@ -252,6 +253,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/dead-end.json", """
 			{
 				"id": "dead-end",
@@ -405,6 +407,188 @@ public class GameDataLoaderTests
 	}
 
 	[Fact]
+	public void Load_valid_data_loads_character_rules_and_skills()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal(120, data.CharacterRules.Attributes.BaseHealth);
+		Assert.Equal(12, data.CharacterRules.Attributes.HealthPerPoint);
+		Assert.Equal(80, data.CharacterRules.Attributes.BaseMagicka);
+		Assert.Equal(8, data.CharacterRules.Attributes.MagickaPerPoint);
+		Assert.Equal(90, data.CharacterRules.Attributes.BaseStamina);
+		Assert.Equal(9, data.CharacterRules.Attributes.StaminaPerPoint);
+		Assert.Equal(1d, data.CharacterRules.Regeneration.HealthPercentPerMinute);
+		Assert.Equal(3d, data.CharacterRules.Regeneration.MagickaPercentPerMinute);
+		Assert.Equal(6d, data.CharacterRules.Regeneration.StaminaPercentPerMinute);
+		Assert.Equal(11, data.CharacterRules.Offense.BaseAttackPower);
+		Assert.Equal(5d, data.CharacterRules.Offense.BaseCriticalChancePercent);
+		Assert.Equal(5, data.CharacterRules.Defense.BaseArmor);
+		Assert.Equal(2, data.CharacterRules.Defense.BaseDefense);
+		Assert.Equal(5d, data.CharacterRules.Resistances.BaseMagicResistancePercent);
+		Assert.Equal(10d, data.CharacterRules.Resistances.BaseFireResistancePercent);
+		Assert.Equal(-5d, data.CharacterRules.Resistances.BaseShockResistancePercent);
+		Assert.Equal(80d, data.CharacterRules.Resistances.MaximumPercent);
+
+		Assert.Equal(2, data.SkillGroups.Count);
+		var combat = data.SkillGroups["combat"];
+		Assert.Equal("Combat", combat.Name);
+		Assert.Equal(2, data.Skills.Count);
+		var oneHanded = data.Skills["one-handed"];
+		Assert.Equal("One-Handed", oneHanded.Name);
+		Assert.Same(combat, oneHanded.Group);
+		Assert.Equal("magic", data.Skills["destruction"].Group?.Id);
+	}
+
+	[Fact]
+	public void Load_reports_missing_character_rules_and_skills_files()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		File.Delete(Path.Combine(dataDirectory.Root, "character-rules.json"));
+		File.Delete(Path.Combine(dataDirectory.Root, "skills.json"));
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "character-rules.json: File not found.");
+		Assert.Contains(exception.Errors, error => error == "skills.json: File not found.");
+	}
+
+	[Fact]
+	public void Load_reports_malformed_character_rules_and_skills()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("character-rules.json", "{ not valid json");
+		dataDirectory.Write("skills.json", "{ not valid json");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error.StartsWith("character-rules.json: Invalid JSON:", StringComparison.Ordinal));
+		Assert.Contains(exception.Errors, error => error.StartsWith("skills.json: Invalid JSON:", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public void Load_reports_invalid_character_rules()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("character-rules.json", """
+			{
+				"attributes": {
+					"baseHealth": 0,
+					"healthPerPoint": 0,
+					"baseMagicka": -1,
+					"magickaPerPoint": 0,
+					"baseStamina": 0,
+					"staminaPerPoint": 0
+				},
+				"regeneration": {
+					"healthPercentPerMinute": -1,
+					"magickaPercentPerMinute": -1,
+					"staminaPercentPerMinute": -1
+				},
+				"offense": {
+					"baseAttackPower": -1,
+					"baseCriticalChancePercent": 101
+				},
+				"defense": {
+					"baseArmor": -1,
+					"baseDefense": -1
+				},
+				"resistances": {
+					"baseMagicResistancePercent": -101,
+					"baseFireResistancePercent": 101,
+					"baseFrostResistancePercent": 0,
+					"baseShockResistancePercent": 0,
+					"basePoisonResistancePercent": 0,
+					"maximumPercent": 101
+				}
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "character-rules.json: attributes.baseHealth must be positive (got 0).");
+		Assert.Contains(exception.Errors, error => error == "character-rules.json: regeneration.healthPercentPerMinute cannot be negative (got -1).");
+		Assert.Contains(exception.Errors, error => error == "character-rules.json: offense.baseCriticalChancePercent must be between 0 and 100 (got 101).");
+		Assert.Contains(exception.Errors, error => error == "character-rules.json: resistances.baseMagicResistancePercent must be between -100 and 100 (got -101).");
+		Assert.Contains(exception.Errors, error => error == "character-rules.json: resistances.maximumPercent must be between 0 and 100 (got 101).");
+	}
+
+	[Fact]
+	public void Load_reports_invalid_skill_definitions_and_groups()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("skills.json", """
+			{
+				"groups": [
+					{ "id": "combat", "name": "Combat" },
+					{ "id": "combat", "name": "Duplicate" },
+					{ "id": "Bad Id", "name": "" }
+				],
+				"skills": [
+					{ "id": "one-handed", "name": "One-Handed", "group": "combat" },
+					{ "id": "one-handed", "name": "Duplicate", "group": "combat" },
+					{ "id": "Bad Id", "name": "", "group": "" }
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "skills.json: group 'combat': duplicate group id 'combat'.");
+		Assert.Contains(exception.Errors, error => error == "skills.json: skill 'one-handed': duplicate skill id 'one-handed'.");
+		Assert.Contains(exception.Errors, error => error.Contains("id must contain only lowercase letters", StringComparison.Ordinal));
+		Assert.Contains(exception.Errors, error => error.EndsWith("name is required and cannot be blank.", StringComparison.Ordinal));
+		Assert.Contains(exception.Errors, error => error.EndsWith("group is required and cannot be blank.", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public void Load_reports_empty_skill_catalogue()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("skills.json", """
+			{
+				"groups": [],
+				"skills": []
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "skills.json: groups must contain at least one group.");
+		Assert.Contains(exception.Errors, error => error == "skills.json: skills must contain at least one skill.");
+	}
+
+	[Fact]
+	public void Load_reports_unknown_skill_group_reference()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("skills.json", """
+			{
+				"groups": [
+					{ "id": "combat", "name": "Combat" }
+				],
+				"skills": [
+					{ "id": "one-handed", "name": "One-Handed", "group": "combat" },
+					{ "id": "lost-skill", "name": "Lost Skill", "group": "missing" }
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Equal("skills.json: skill 'lost-skill' references unknown group 'missing'.", error);
+	}
+
+	[Fact]
 	public void Load_reports_missing_data_directory()
 	{
 		var missingDirectory = Path.Combine(Path.GetTempPath(), $"SkyrimMUD.Tests-missing-{Guid.NewGuid():N}");
@@ -430,6 +614,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		Directory.CreateDirectory(Path.Combine(dataDirectory.Root, "world", "areas"));
 
 		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
@@ -590,6 +775,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/duplicate-a.json", """
 			{
 				"id": "duplicate-area",
@@ -636,6 +822,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/invalid-fields.json", """
 			{
 				"id": "Bad_ID",
@@ -670,6 +857,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/empty-area.json", """
 			{
 				"id": "empty-area",
@@ -692,6 +880,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/bad-direction.json", """
 			{
 				"id": "bad-direction",
@@ -724,6 +913,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/invalid-exits.json", """
 			{
 				"id": "invalid-exits",
@@ -759,6 +949,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/bad-min.json", """
 			{
 				"id": "bad-min",
@@ -805,6 +996,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/null-range.json", """
 			{
 				"id": "null-range",
@@ -830,6 +1022,7 @@ public class GameDataLoaderTests
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/overlap-a.json", """
 			{
 				"id": "overlap-a",
@@ -885,6 +1078,7 @@ public class GameDataLoaderTests
 				}
 			}
 			""");
+		dataDirectory.WriteValidCharacterData();
 		dataDirectory.Write("world/areas/out-of-range.json", """
 			{
 				"id": "out-of-range",

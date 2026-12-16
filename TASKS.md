@@ -45,9 +45,9 @@ Rules:
 
 ## Phase 1 — Early playable Requiem-style RPG loop
 
-- [ ] **T007 — Character stats, skills, and resources.**
+- [x] **T007 — Character stats, skills, and resources.**
   Define JSON-backed models and rules modeled on Skyrim Requiem rather than vanilla Skyrim: skill definitions and groups, derived health/magicka/stamina, scarce regeneration, resistances, armor/defense, and basic offensive/defensive stats. Keep tunable values in JSON configuration.
-  Done when character stats derive correctly from data and tests cover baseline values, modifiers, and validation.
+  Done with `character-rules.json`, `skills.json`, derived-stat calculation with modifiers and caps, persisted attribute points, validation, and tests covering baseline values, modifiers, malformed data, and invalid rules.
 
 - [ ] **T008 — Progression engine: XP, skills, levels, and points.**
   Implement the core progression rules: killing mobiles is the XP source; spending XP raises a skill with a cost that rises as the skill level rises; skill increases advance character level progress and can grant one or more character levels; every level grants one attribute point (health, magicka, or stamina) and one perk point. Use Requiem-inspired values and curves; formulas and thresholds must be configurable in JSON.

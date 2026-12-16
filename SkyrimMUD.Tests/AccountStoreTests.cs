@@ -103,9 +103,13 @@ public class AccountStoreTests
 		var playerPath = AccountPaths.GetPlayerFilePath(dataDirectory.Root, account.Name, player.Name);
 		var json = File.ReadAllText(playerPath);
 		Assert.Contains("Adventurer", json);
+		Assert.Contains("attributePoints", json);
 		Assert.DoesNotContain("password", json);
 
 		player.CurrentRoomId = 4;
+		player.AttributePoints.Health = 2;
+		player.AttributePoints.Magicka = 1;
+		player.AttributePoints.Stamina = 3;
 		store.SavePlayer(account, player);
 
 		var reloaded = new AccountStore(data);
@@ -113,7 +117,56 @@ public class AccountStoreTests
 		var reloadedPlayer = Assert.Single(reloaded.GetPlayers(reloadedAccount));
 		Assert.Equal("Adventurer", reloadedPlayer.Name);
 		Assert.Equal(4, reloadedPlayer.CurrentRoomId);
+		Assert.Equal(2, reloadedPlayer.AttributePoints.Health);
+		Assert.Equal(1, reloadedPlayer.AttributePoints.Magicka);
+		Assert.Equal(3, reloadedPlayer.AttributePoints.Stamina);
 		Assert.Same(reloadedAccount, reloadedPlayer.Account);
+	}
+
+	[Fact]
+	public void Load_reports_negative_attribute_points()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+		var player = store.CreatePlayer(account, "Adventurer");
+		player.AttributePoints.Health = -1;
+		var path = AccountPaths.GetPlayerFilePath(dataDirectory.Root, account.Name, player.Name);
+		File.WriteAllText(path, JsonSerializer.Serialize(player, JsonDefaults.Options));
+
+		var exception = Assert.Throws<GameDataLoadException>(() => new AccountStore(data));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Contains("Attribute points cannot be negative.", error);
+	}
+
+	[Fact]
+	public void Load_defaults_missing_attribute_points_to_zero()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+		var player = store.CreatePlayer(account, "Adventurer");
+		var path = AccountPaths.GetPlayerFilePath(dataDirectory.Root, account.Name, player.Name);
+		File.WriteAllText(path, """
+			{
+				"name": "Adventurer",
+				"currentRoomId": 1,
+				"createdAtUtc": "2026-01-01T00:00:00Z",
+				"lastLoginAtUtc": null
+			}
+			""");
+
+		var reloaded = new AccountStore(data);
+		var reloadedAccount = reloaded.Login("hero", "secret1");
+		var reloadedPlayer = Assert.Single(reloaded.GetPlayers(reloadedAccount));
+		Assert.Equal(0, reloadedPlayer.AttributePoints.Health);
+		Assert.Equal(0, reloadedPlayer.AttributePoints.Magicka);
+		Assert.Equal(0, reloadedPlayer.AttributePoints.Stamina);
 	}
 
 	[Fact]

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using SkyrimMUD.Configuration;
+using SkyrimMUD.Gameplay;
 using SkyrimMUD.World;
 
 namespace SkyrimMUD.Data;
@@ -10,6 +11,8 @@ public static class GameDataLoader
 {
 	public const string ConfigFileName = "config.json";
 	public const string LocalConfigFileName = "config.local.json";
+	public const string CharacterRulesFileName = "character-rules.json";
+	public const string SkillsFileName = "skills.json";
 	public const string AreasDirectoryRelativePath = "world/areas";
 
 	private static readonly Regex IdPattern = new(
@@ -40,11 +43,17 @@ public static class GameDataLoader
 			throw new GameDataLoadException(errors);
 		}
 
+		var skillGroups = objects.Skills.Groups.ToDictionary(group => group.Id, StringComparer.Ordinal);
+		var skills = objects.Skills.Skills.ToDictionary(skill => skill.Id, StringComparer.Ordinal);
+
 		return new GameData
 		{
 			DataDirectory = root,
 			ConfigFileUsed = configFileUsed,
 			Config = objects.Config,
+			CharacterRules = objects.CharacterRules,
+			SkillGroups = skillGroups,
+			Skills = skills,
 			Areas = objects.Areas.Select(loadedArea => loadedArea.Area).ToArray(),
 			Rooms = objects.Rooms
 		};
@@ -53,8 +62,10 @@ public static class GameDataLoader
 	private static LoadedObjects? LoadObjects(string root, List<string> errors, out string configFileUsed)
 	{
 		var config = LoadConfig(root, errors, out var configDisplayPath, out configFileUsed);
+		var characterRules = LoadCharacterRules(root, errors);
+		var skills = LoadSkills(root, errors);
 		var areas = LoadAreas(root, errors, out var rooms);
-		if (config is null)
+		if (config is null || characterRules is null || skills is null)
 		{
 			return null;
 		}
@@ -63,6 +74,8 @@ public static class GameDataLoader
 		{
 			Config = config,
 			ConfigDisplayPath = configDisplayPath,
+			CharacterRules = characterRules,
+			Skills = skills,
 			Areas = areas,
 			Rooms = rooms
 		};
@@ -159,6 +172,232 @@ public static class GameDataLoader
 		}
 
 		return config;
+	}
+
+	private static CharacterRules? LoadCharacterRules(string root, List<string> errors)
+	{
+		var path = Path.Combine(root, CharacterRulesFileName);
+		if (!File.Exists(path))
+		{
+			errors.Add($"{CharacterRulesFileName}: File not found.");
+			return null;
+		}
+
+		var rules = Deserialize<CharacterRules>(path, CharacterRulesFileName, errors);
+		if (rules is null)
+		{
+			return null;
+		}
+
+		ValidateCharacterRules(rules, errors);
+		return rules;
+	}
+
+	private static void ValidateCharacterRules(CharacterRules rules, List<string> errors)
+	{
+		if (rules.Attributes is null)
+		{
+			errors.Add($"{CharacterRulesFileName}: attributes is required.");
+		}
+		else
+		{
+			ValidatePositive(rules.Attributes.BaseHealth, "attributes.baseHealth", errors);
+			ValidatePositive(rules.Attributes.HealthPerPoint, "attributes.healthPerPoint", errors);
+			ValidatePositive(rules.Attributes.BaseMagicka, "attributes.baseMagicka", errors);
+			ValidatePositive(rules.Attributes.MagickaPerPoint, "attributes.magickaPerPoint", errors);
+			ValidatePositive(rules.Attributes.BaseStamina, "attributes.baseStamina", errors);
+			ValidatePositive(rules.Attributes.StaminaPerPoint, "attributes.staminaPerPoint", errors);
+		}
+
+		if (rules.Regeneration is null)
+		{
+			errors.Add($"{CharacterRulesFileName}: regeneration is required.");
+		}
+		else
+		{
+			ValidateNonNegative(rules.Regeneration.HealthPercentPerMinute, "regeneration.healthPercentPerMinute", errors);
+			ValidateNonNegative(rules.Regeneration.MagickaPercentPerMinute, "regeneration.magickaPercentPerMinute", errors);
+			ValidateNonNegative(rules.Regeneration.StaminaPercentPerMinute, "regeneration.staminaPercentPerMinute", errors);
+		}
+
+		if (rules.Offense is null)
+		{
+			errors.Add($"{CharacterRulesFileName}: offense is required.");
+		}
+		else
+		{
+			ValidateNonNegative(rules.Offense.BaseAttackPower, "offense.baseAttackPower", errors);
+			ValidatePercent(rules.Offense.BaseCriticalChancePercent, "offense.baseCriticalChancePercent", errors);
+		}
+
+		if (rules.Defense is null)
+		{
+			errors.Add($"{CharacterRulesFileName}: defense is required.");
+		}
+		else
+		{
+			ValidateNonNegative(rules.Defense.BaseArmor, "defense.baseArmor", errors);
+			ValidateNonNegative(rules.Defense.BaseDefense, "defense.baseDefense", errors);
+		}
+
+		if (rules.Resistances is null)
+		{
+			errors.Add($"{CharacterRulesFileName}: resistances is required.");
+		}
+		else
+		{
+			ValidateResistance(rules.Resistances.BaseMagicResistancePercent, "resistances.baseMagicResistancePercent", errors);
+			ValidateResistance(rules.Resistances.BaseFireResistancePercent, "resistances.baseFireResistancePercent", errors);
+			ValidateResistance(rules.Resistances.BaseFrostResistancePercent, "resistances.baseFrostResistancePercent", errors);
+			ValidateResistance(rules.Resistances.BaseShockResistancePercent, "resistances.baseShockResistancePercent", errors);
+			ValidateResistance(rules.Resistances.BasePoisonResistancePercent, "resistances.basePoisonResistancePercent", errors);
+			ValidatePercent(rules.Resistances.MaximumPercent, "resistances.maximumPercent", errors);
+		}
+	}
+
+	private static void ValidatePositive(double value, string field, List<string> errors)
+	{
+		if (value <= 0)
+		{
+			errors.Add($"{CharacterRulesFileName}: {field} must be positive (got {value}).");
+		}
+	}
+
+	private static void ValidateNonNegative(double value, string field, List<string> errors)
+	{
+		if (value < 0)
+		{
+			errors.Add($"{CharacterRulesFileName}: {field} cannot be negative (got {value}).");
+		}
+	}
+
+	private static void ValidatePercent(double value, string field, List<string> errors)
+	{
+		if (value is < 0 or > 100)
+		{
+			errors.Add($"{CharacterRulesFileName}: {field} must be between 0 and 100 (got {value}).");
+		}
+	}
+
+	private static void ValidateResistance(double value, string field, List<string> errors)
+	{
+		if (value is < -100 or > 100)
+		{
+			errors.Add($"{CharacterRulesFileName}: {field} must be between -100 and 100 (got {value}).");
+		}
+	}
+
+	private static SkillsData? LoadSkills(string root, List<string> errors)
+	{
+		var path = Path.Combine(root, SkillsFileName);
+		if (!File.Exists(path))
+		{
+			errors.Add($"{SkillsFileName}: File not found.");
+			return null;
+		}
+
+		var data = Deserialize<SkillsData>(path, SkillsFileName, errors);
+		if (data is null)
+		{
+			return null;
+		}
+
+		ValidateSkills(data, errors);
+		return data;
+	}
+
+	private static void ValidateSkills(SkillsData data, List<string> errors)
+	{
+		if (data.Groups is null)
+		{
+			errors.Add($"{SkillsFileName}: groups is required.");
+		}
+		else if (data.Groups.Count == 0)
+		{
+			errors.Add($"{SkillsFileName}: groups must contain at least one group.");
+		}
+		else
+		{
+			var groupIds = new HashSet<string>(StringComparer.Ordinal);
+			for (var index = 0; index < data.Groups.Count; index++)
+			{
+				var group = data.Groups[index];
+				if (group is null)
+				{
+					errors.Add($"{SkillsFileName}: groups[{index}]: group cannot be null.");
+					continue;
+				}
+
+				var location = string.IsNullOrWhiteSpace(group.Id)
+					? $"{SkillsFileName}: groups[{index}]"
+					: $"{SkillsFileName}: group '{group.Id}'";
+				if (string.IsNullOrWhiteSpace(group.Id))
+				{
+					errors.Add($"{location}: id is required and cannot be blank.");
+				}
+				else if (!IdPattern.IsMatch(group.Id))
+				{
+					errors.Add($"{location}: id must contain only lowercase letters, digits, and single hyphens (for example, 'combat').");
+				}
+				else if (!groupIds.Add(group.Id))
+				{
+					errors.Add($"{location}: duplicate group id '{group.Id}'.");
+				}
+
+				if (string.IsNullOrWhiteSpace(group.Name))
+				{
+					errors.Add($"{location}: name is required and cannot be blank.");
+				}
+			}
+		}
+
+		if (data.Skills is null)
+		{
+			errors.Add($"{SkillsFileName}: skills is required.");
+		}
+		else if (data.Skills.Count == 0)
+		{
+			errors.Add($"{SkillsFileName}: skills must contain at least one skill.");
+		}
+		else
+		{
+			var skillIds = new HashSet<string>(StringComparer.Ordinal);
+			for (var index = 0; index < data.Skills.Count; index++)
+			{
+				var skill = data.Skills[index];
+				if (skill is null)
+				{
+					errors.Add($"{SkillsFileName}: skills[{index}]: skill cannot be null.");
+					continue;
+				}
+
+				var location = string.IsNullOrWhiteSpace(skill.Id)
+					? $"{SkillsFileName}: skills[{index}]"
+					: $"{SkillsFileName}: skill '{skill.Id}'";
+				if (string.IsNullOrWhiteSpace(skill.Id))
+				{
+					errors.Add($"{location}: id is required and cannot be blank.");
+				}
+				else if (!IdPattern.IsMatch(skill.Id))
+				{
+					errors.Add($"{location}: id must contain only lowercase letters, digits, and single hyphens (for example, 'one-handed').");
+				}
+				else if (!skillIds.Add(skill.Id))
+				{
+					errors.Add($"{location}: duplicate skill id '{skill.Id}'.");
+				}
+
+				if (string.IsNullOrWhiteSpace(skill.Name))
+				{
+					errors.Add($"{location}: name is required and cannot be blank.");
+				}
+
+				if (string.IsNullOrWhiteSpace(skill.GroupId))
+				{
+					errors.Add($"{location}: group is required and cannot be blank.");
+				}
+			}
+		}
 	}
 
 	private static JsonObject? ReadConfigObject(string path, string displayPath, List<string> errors)
@@ -457,6 +696,32 @@ public static class GameDataLoader
 				room.Exits = resolvedExits;
 			}
 		}
+
+		var groupsById = new Dictionary<string, SkillGroupDefinition>(StringComparer.Ordinal);
+		foreach (var group in objects.Skills.Groups)
+		{
+			if (group is not null)
+			{
+				groupsById[group.Id] = group;
+			}
+		}
+
+		foreach (var skill in objects.Skills.Skills)
+		{
+			if (skill is null)
+			{
+				continue;
+			}
+
+			if (!groupsById.TryGetValue(skill.GroupId, out var group))
+			{
+				errors.Add($"{SkillsFileName}: skill '{skill.Id}' references unknown group '{skill.GroupId}'.");
+			}
+			else
+			{
+				skill.Group = group;
+			}
+		}
 	}
 
 	private static T? Deserialize<T>(string path, string displayPath, List<string> errors)
@@ -506,6 +771,10 @@ public static class GameDataLoader
 		public required GameConfig Config { get; init; }
 
 		public required string ConfigDisplayPath { get; init; }
+
+		public required CharacterRules CharacterRules { get; init; }
+
+		public required SkillsData Skills { get; init; }
 
 		public required List<LoadedArea> Areas { get; init; }
 

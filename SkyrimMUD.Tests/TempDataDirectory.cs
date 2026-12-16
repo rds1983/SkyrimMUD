@@ -13,6 +13,67 @@ internal sealed class TempDataDirectory : IDisposable
 		}
 		""";
 
+	public const string ValidCharacterRules = """
+		{
+			"attributes": {
+				"baseHealth": 120,
+				"healthPerPoint": 12,
+				"baseMagicka": 80,
+				"magickaPerPoint": 8,
+				"baseStamina": 90,
+				"staminaPerPoint": 9
+			},
+			"regeneration": {
+				"healthPercentPerMinute": 1,
+				"magickaPercentPerMinute": 3,
+				"staminaPercentPerMinute": 6
+			},
+			"offense": {
+				"baseAttackPower": 11,
+				"baseCriticalChancePercent": 5
+			},
+			"defense": {
+				"baseArmor": 5,
+				"baseDefense": 2
+			},
+			"resistances": {
+				"baseMagicResistancePercent": 5,
+				"baseFireResistancePercent": 10,
+				"baseFrostResistancePercent": 0,
+				"baseShockResistancePercent": -5,
+				"basePoisonResistancePercent": 0,
+				"maximumPercent": 80
+			}
+		}
+		""";
+
+	public const string ValidSkills = """
+		{
+			"groups": [
+				{
+					"id": "combat",
+					"name": "Combat"
+				},
+				{
+					"id": "magic",
+					"name": "Magic"
+				}
+			],
+			"skills": [
+				{
+					"id": "one-handed",
+					"name": "One-Handed",
+					"group": "combat"
+				},
+				{
+					"id": "destruction",
+					"name": "Destruction",
+					"group": "magic"
+				}
+			]
+		}
+		""";
+
 	public const string ValidArea = """
 		{
 			"id": "test-area",
@@ -93,7 +154,14 @@ internal sealed class TempDataDirectory : IDisposable
 	public void WriteValidGame()
 	{
 		Write("config.json", ValidConfig);
+		WriteValidCharacterData();
 		Write("world/areas/test-area.json", ValidArea);
+	}
+
+	public void WriteValidCharacterData()
+	{
+		Write("character-rules.json", ValidCharacterRules);
+		Write("skills.json", ValidSkills);
 	}
 
 	public void Dispose()
