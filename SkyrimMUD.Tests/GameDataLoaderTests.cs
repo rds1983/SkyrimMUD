@@ -1,4 +1,5 @@
 using SkyrimMUD.Data;
+using SkyrimMUD.World;
 
 namespace SkyrimMUD.Tests;
 
@@ -23,15 +24,64 @@ public class GameDataLoaderTests
 		Assert.Equal(100, area.RoomIdRange.Max);
 		Assert.Equal(7, area.Rooms.Count);
 		Assert.Equal(7, data.Rooms.Count);
+		Assert.Same(data.Rooms[1], data.Config.StartRoom);
 
 		var hub = data.Rooms[1];
 		Assert.Equal(6, hub.Exits.Count);
-		Assert.Equal(2, hub.Exits["west"]);
-		Assert.Equal(3, hub.Exits["east"]);
-		Assert.Equal(4, hub.Exits["north"]);
-		Assert.Equal(5, hub.Exits["south"]);
-		Assert.Equal(6, hub.Exits["up"]);
-		Assert.Equal(7, hub.Exits["down"]);
+		Assert.Same(data.Rooms[2], hub.Exits[Direction.West]);
+		Assert.Same(data.Rooms[3], hub.Exits[Direction.East]);
+		Assert.Same(data.Rooms[4], hub.Exits[Direction.North]);
+		Assert.Same(data.Rooms[5], hub.Exits[Direction.South]);
+		Assert.Same(data.Rooms[6], hub.Exits[Direction.Up]);
+		Assert.Same(data.Rooms[7], hub.Exits[Direction.Down]);
+	}
+
+	[Fact]
+	public void Load_resolves_exit_references_across_areas()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/area-a.json", """
+			{
+				"id": "area-a",
+				"name": "Area A",
+				"roomIdRange": {
+					"min": 1,
+					"max": 10
+				},
+				"rooms": [
+					{
+						"id": 1,
+						"name": "Room A",
+						"description": "A room.",
+						"exits": { "east": 11 }
+					}
+				]
+			}
+			""");
+		dataDirectory.Write("world/areas/area-b.json", """
+			{
+				"id": "area-b",
+				"name": "Area B",
+				"roomIdRange": {
+					"min": 11,
+					"max": 20
+				},
+				"rooms": [
+					{
+						"id": 11,
+						"name": "Room B",
+						"description": "Another room.",
+						"exits": { "west": 1 }
+					}
+				]
+			}
+			""");
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Same(data.Rooms[11], data.Rooms[1].Exits[Direction.East]);
+		Assert.Same(data.Rooms[1], data.Rooms[11].Exits[Direction.West]);
 	}
 
 	[Fact]
@@ -49,7 +99,7 @@ public class GameDataLoaderTests
 				},
 				"rooms": [
 					{
-						"id": 8,
+						"id": 1,
 						"name": "Quiet Room",
 						"description": "A quiet dead end."
 					}
@@ -59,7 +109,7 @@ public class GameDataLoaderTests
 
 		var data = GameDataLoader.Load(dataDirectory.Root);
 
-		Assert.Empty(data.Rooms[8].Exits);
+		Assert.Empty(data.Rooms[1].Exits);
 	}
 
 	[Fact]
@@ -71,6 +121,7 @@ public class GameDataLoaderTests
 			{
 				// Game settings
 				"gameName": "Test Game",
+				"startRoomId": 1,
 				"server": {
 					"host": "127.0.0.1",
 					"port": 4000,
@@ -126,6 +177,7 @@ public class GameDataLoaderTests
 		dataDirectory.Write("config.json", $$"""
 			{
 				"gameName": "",
+				"startRoomId": 0,
 				"server": {
 					"host": " ",
 					"port": {{port}}
@@ -136,6 +188,7 @@ public class GameDataLoaderTests
 		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
 
 		Assert.Contains(exception.Errors, error => error == "config.json: gameName is required and cannot be blank.");
+		Assert.Contains(exception.Errors, error => error == "config.json: startRoomId must be a positive room id (got 0).");
 		Assert.Contains(exception.Errors, error => error == "config.json: server.host is required and cannot be blank.");
 		Assert.Contains(exception.Errors, error => error == $"config.json: server.port must be between 1 and 65535 (got {port}).");
 	}
@@ -148,6 +201,7 @@ public class GameDataLoaderTests
 		dataDirectory.Write("config.json", """
 			{
 				"gameName": "Test Game",
+				"startRoomId": 1,
 				"server": null
 			}
 			""");
@@ -203,6 +257,7 @@ public class GameDataLoaderTests
 		dataDirectory.Write("config.json", """
 			{
 				"gameName": "Test Game",
+				"startRoomId": 1,
 				"server": {
 					"host": "127.0.0.1"
 				}
@@ -214,6 +269,50 @@ public class GameDataLoaderTests
 		var error = Assert.Single(exception.Errors);
 		Assert.StartsWith("config.json: Invalid JSON:", error);
 		Assert.Contains("port", error, StringComparison.OrdinalIgnoreCase);
+	}
+
+	[Fact]
+	public void Load_reports_missing_start_room_id()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", """
+			{
+				"gameName": "Test Game",
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000
+				}
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("config.json: Invalid JSON:", error);
+		Assert.Contains("startRoomId", error, StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public void Load_reports_start_room_missing_from_world()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", """
+			{
+				"gameName": "Test Game",
+				"startRoomId": 99,
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000
+				}
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Equal("config.json: startRoomId 99 does not match any room.", error);
 	}
 
 	[Fact]
@@ -344,7 +443,10 @@ public class GameDataLoaderTests
 
 		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
 
-		Assert.Contains(exception.Errors, error => error == "world/areas/bad-direction.json: room 90: exit 'northeast' has an unknown direction. Valid directions are west, east, north, south, up, down.");
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("world/areas/bad-direction.json: Invalid JSON:", error);
+		Assert.Contains("northeast", error, StringComparison.Ordinal);
+		Assert.Contains("unknown direction", error, StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -503,7 +605,16 @@ public class GameDataLoaderTests
 	public void Load_reports_room_outside_area_room_id_range()
 	{
 		using var dataDirectory = new TempDataDirectory();
-		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("config.json", """
+			{
+				"gameName": "Test Game",
+				"startRoomId": 11,
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000
+				}
+			}
+			""");
 		dataDirectory.Write("world/areas/out-of-range.json", """
 			{
 				"id": "out-of-range",

@@ -27,7 +27,7 @@ Rules:
   Define the `Data/` layout, JSON configuration, serializer settings, models, and a validating loader for game configuration and an initial world schema (areas with non-overlapping numeric room ID ranges, rooms, and six-direction exits). Validation failures must produce clear, actionable errors.
   Done when the application loads a minimal JSON starter world and tests cover valid and invalid data.
 
-- [ ] **T004 — Minimal TCP server and six-direction movement.**
+- [x] **T004 — Minimal TCP server and six-direction movement.**
   Start a configurable TCP listener and line-command loop with `look`, `west`, `east`, `north`, `south`, `up`, `down`, `say`, and `quit` (plus sensible aliases). Load rooms and exits from JSON; display room descriptions, exits, and occupants; reject blocked or unknown exits cleanly; support multiple connected clients and graceful shutdown.
   Done when an integration test connects real clients, walks through all six directions, sees other occupants, handles invalid exits, and shuts the server down cleanly, with a manual smoke test also completed.
 

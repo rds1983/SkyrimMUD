@@ -1,6 +1,5 @@
-using NLog;
-using NLog.Config;
-using NLog.Targets;
+using System.Net;
+using System.Net.Sockets;
 using SkyrimMUD.Data;
 
 namespace SkyrimMUD.Tests;
@@ -8,30 +7,48 @@ namespace SkyrimMUD.Tests;
 public class ProgramTests
 {
 	[Fact]
-	public void Run_logs_startup_and_loaded_world_then_returns_success()
+	public async Task Run_loads_game_starts_server_and_shuts_down_on_cancel()
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.WriteValidGame();
-		var (logger, target) = CreateLogger();
+		var port = GetAvailablePort();
+		dataDirectory.Write("config.json", $$"""
+			{
+				"gameName": "Test Game",
+				"startRoomId": 1,
+				"server": {
+					"host": "127.0.0.1",
+					"port": {{port}}
+				}
+			}
+			""");
+		var target = new TestLogTarget();
+		var logger = target.CreateLogger();
+		using var cancellation = new CancellationTokenSource();
 
-		var exitCode = Program.Run(logger, dataDirectory.Root);
+		var runTask = Task.Run(() => Program.Run(logger, dataDirectory.Root, cancellation.Token));
+		await target.WaitForAsync("Server listening on").WaitAsync(TimeSpan.FromSeconds(5));
+		cancellation.Cancel();
+		var exitCode = await runTask.WaitAsync(TimeSpan.FromSeconds(5));
 
 		Assert.Equal(0, exitCode);
-		Assert.Contains(target.Logs, entry => entry.Contains("SkyrimMUD starting", StringComparison.Ordinal));
-		Assert.Contains(
-			target.Logs,
-			entry => entry.Contains("Loaded game 'Test Game'", StringComparison.Ordinal)
-				&& entry.Contains("1 area(s)", StringComparison.Ordinal)
-				&& entry.Contains("7 room(s)", StringComparison.Ordinal));
+
+		var logs = target.Snapshot();
+		Assert.Contains(logs, entry => entry.Contains("SkyrimMUD starting", StringComparison.Ordinal));
+		Assert.Contains(logs, entry => entry.Contains("Loaded game 'Test Game': 1 area(s), 7 room(s)", StringComparison.Ordinal));
+		Assert.Contains(logs, entry => entry.Contains($"Server listening on 127.0.0.1:{port}", StringComparison.Ordinal));
+		Assert.Contains(logs, entry => entry.Contains("Server stopped", StringComparison.Ordinal));
+		Assert.Contains(logs, entry => entry.Contains("SkyrimMUD stopped", StringComparison.Ordinal));
 	}
 
 	[Fact]
 	public void Run_throws_when_game_data_is_invalid()
 	{
 		using var dataDirectory = new TempDataDirectory();
-		var (logger, _) = CreateLogger();
+		var logger = new TestLogTarget().CreateLogger();
 
-		var exception = Assert.Throws<GameDataLoadException>(() => Program.Run(logger, dataDirectory.Root));
+		var exception = Assert.Throws<GameDataLoadException>(
+			() => Program.Run(logger, dataDirectory.Root, CancellationToken.None));
 
 		Assert.NotEmpty(exception.Errors);
 	}
@@ -39,17 +56,21 @@ public class ProgramTests
 	[Fact]
 	public void Run_rejects_missing_logger()
 	{
-		Assert.Throws<ArgumentNullException>(() => Program.Run(null!));
+		Assert.Throws<ArgumentNullException>(
+			() => Program.Run(null!, "unused", CancellationToken.None));
 	}
 
-	private static (ILogger Logger, MemoryTarget Target) CreateLogger()
+	private static int GetAvailablePort()
 	{
-		var target = new MemoryTarget("memory");
-		var configuration = new LoggingConfiguration();
-		configuration.AddRule(LogLevel.Info, LogLevel.Fatal, target);
-
-		var logFactory = new LogFactory();
-		logFactory.Configuration = configuration;
-		return (logFactory.GetLogger("SkyrimMUD.Tests"), target);
+		var listener = new TcpListener(IPAddress.Loopback, 0);
+		listener.Start();
+		try
+		{
+			return ((IPEndPoint)listener.LocalEndpoint).Port;
+		}
+		finally
+		{
+			listener.Stop();
+		}
 	}
 }

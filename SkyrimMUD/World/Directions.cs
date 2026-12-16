@@ -50,6 +50,42 @@ public static class Directions
 		}
 	}
 
+	public static bool TryParseCommand(string? value, out Direction direction)
+	{
+		var normalized = value?.Trim().ToLowerInvariant();
+		if (string.IsNullOrEmpty(normalized))
+		{
+			direction = default;
+			return false;
+		}
+
+		foreach (var candidate in All)
+		{
+			if (ToKey(candidate).StartsWith(normalized, StringComparison.Ordinal))
+			{
+				direction = candidate;
+				return true;
+			}
+		}
+
+		direction = default;
+		return false;
+	}
+
+	public static Direction Opposite(Direction direction)
+	{
+		return direction switch
+		{
+			Direction.West => Direction.East,
+			Direction.East => Direction.West,
+			Direction.North => Direction.South,
+			Direction.South => Direction.North,
+			Direction.Up => Direction.Down,
+			Direction.Down => Direction.Up,
+			_ => throw new ArgumentOutOfRangeException(nameof(direction), direction, "Unknown direction.")
+		};
+	}
+
 	public static string ToKey(Direction direction)
 	{
 		return direction switch

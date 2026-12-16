@@ -46,6 +46,58 @@ public class DirectionsTests
 	}
 
 	[Theory]
+	[InlineData("w", Direction.West)]
+	[InlineData("e", Direction.East)]
+	[InlineData("n", Direction.North)]
+	[InlineData("s", Direction.South)]
+	[InlineData("u", Direction.Up)]
+	[InlineData("d", Direction.Down)]
+	[InlineData(" W ", Direction.West)]
+	[InlineData("NORTH", Direction.North)]
+	public void TryParseCommand_recognizes_aliases_and_flexible_case(string value, Direction expected)
+	{
+		Assert.True(Directions.TryParseCommand(value, out var actual));
+		Assert.Equal(expected, actual);
+	}
+
+	[Theory]
+	[InlineData("no", Direction.North)]
+	[InlineData("nor", Direction.North)]
+	[InlineData("nort", Direction.North)]
+	[InlineData("sou", Direction.South)]
+	[InlineData("eas", Direction.East)]
+	[InlineData("wes", Direction.West)]
+	[InlineData("do", Direction.Down)]
+	[InlineData("UP", Direction.Up)]
+	public void TryParseCommand_recognizes_unambiguous_prefixes(string value, Direction expected)
+	{
+		Assert.True(Directions.TryParseCommand(value, out var actual));
+		Assert.Equal(expected, actual);
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("northeast")]
+	[InlineData("go")]
+	[InlineData(null)]
+	public void TryParseCommand_rejects_unknown_directions(string? value)
+	{
+		Assert.False(Directions.TryParseCommand(value, out _));
+	}
+
+	[Theory]
+	[InlineData(Direction.West, Direction.East)]
+	[InlineData(Direction.East, Direction.West)]
+	[InlineData(Direction.North, Direction.South)]
+	[InlineData(Direction.South, Direction.North)]
+	[InlineData(Direction.Up, Direction.Down)]
+	[InlineData(Direction.Down, Direction.Up)]
+	public void Opposite_returns_reverse_direction(Direction direction, Direction expected)
+	{
+		Assert.Equal(expected, Directions.Opposite(direction));
+	}
+
+	[Theory]
 	[InlineData(Direction.West, "west")]
 	[InlineData(Direction.East, "east")]
 	[InlineData(Direction.North, "north")]

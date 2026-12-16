@@ -1,12 +1,16 @@
+using System.Text.Json.Serialization;
+using SkyrimMUD.Data;
+
 namespace SkyrimMUD.World;
 
 public sealed class Room
 {
-	public required int Id { get; init; }
+	public int Id { get; set; }
 
-	public required string Name { get; init; }
+	public string Name { get; set; } = string.Empty;
 
-	public required string Description { get; init; }
+	public string Description { get; set; } = string.Empty;
 
-	public Dictionary<string, int> Exits { get; init; } = [];
+	[JsonConverter(typeof(ExitsJsonConverter))]
+	public Dictionary<Direction, Room> Exits { get; set; } = [];
 }

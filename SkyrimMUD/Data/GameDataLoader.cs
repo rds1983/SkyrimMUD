@@ -14,8 +14,6 @@ public static class GameDataLoader
 		"^[a-z0-9]+(?:-[a-z0-9]+)*$",
 		RegexOptions.CultureInvariant);
 
-	private static readonly string ValidDirections = string.Join(", ", Directions.All.Select(Directions.ToKey));
-
 	public static string DefaultDataDirectory => Path.Combine(AppContext.BaseDirectory, "Data");
 
 	public static GameData Load(string dataDirectory)
@@ -29,9 +27,14 @@ public static class GameDataLoader
 		}
 
 		var errors = new List<string>();
-		var config = LoadConfig(root, errors);
-		var areas = LoadAreas(root, errors, out var rooms);
 
+		var objects = LoadObjects(root, errors);
+		if (objects is null || errors.Count > 0)
+		{
+			throw new GameDataLoadException(errors);
+		}
+
+		ResolveReferences(objects, errors);
 		if (errors.Count > 0)
 		{
 			throw new GameDataLoadException(errors);
@@ -39,7 +42,24 @@ public static class GameDataLoader
 
 		return new GameData
 		{
-			Config = config!,
+			Config = objects.Config,
+			Areas = objects.Areas.Select(loadedArea => loadedArea.Area).ToArray(),
+			Rooms = objects.Rooms
+		};
+	}
+
+	private static LoadedObjects? LoadObjects(string root, List<string> errors)
+	{
+		var config = LoadConfig(root, errors);
+		var areas = LoadAreas(root, errors, out var rooms);
+		if (config is null)
+		{
+			return null;
+		}
+
+		return new LoadedObjects
+		{
+			Config = config,
 			Areas = areas,
 			Rooms = rooms
 		};
@@ -65,6 +85,12 @@ public static class GameDataLoader
 			errors.Add($"{ConfigFileName}: gameName is required and cannot be blank.");
 		}
 
+		if (config.StartRoom is null || config.StartRoom.Id <= 0)
+		{
+			var roomId = config.StartRoom?.Id ?? 0;
+			errors.Add($"{ConfigFileName}: startRoomId must be a positive room id (got {roomId}).");
+		}
+
 		if (config.Server is null)
 		{
 			errors.Add($"{ConfigFileName}: server is required.");
@@ -85,13 +111,13 @@ public static class GameDataLoader
 		return config;
 	}
 
-	private static List<Area> LoadAreas(
+	private static List<LoadedArea> LoadAreas(
 		string root,
 		List<string> errors,
 		out Dictionary<int, Room> rooms)
 	{
 		rooms = new Dictionary<int, Room>();
-		var areas = new List<Area>();
+		var areas = new List<LoadedArea>();
 		var areasDirectory = Path.Combine(root, "world", "areas");
 		if (!Directory.Exists(areasDirectory))
 		{
@@ -110,7 +136,7 @@ public static class GameDataLoader
 
 		var areaIds = new HashSet<string>(StringComparer.Ordinal);
 		var areaRanges = new List<(string AreaId, int Min, int Max)>();
-		var roomLocations = new List<(Room Room, string Location)>();
+
 		foreach (var file in files)
 		{
 			var displayPath = ToDisplayPath(root, file);
@@ -120,7 +146,7 @@ public static class GameDataLoader
 				continue;
 			}
 
-			areas.Add(area);
+			areas.Add(new LoadedArea(area, displayPath));
 			ValidateArea(area, displayPath, areaIds, errors);
 			ValidateRoomIdRange(area, displayPath, areaRanges, errors);
 
@@ -148,11 +174,10 @@ public static class GameDataLoader
 				var roomLocation = room.Id > 0
 					? $"{displayPath}: room {room.Id}"
 					: $"{displayPath}: rooms[{index}]";
-				ValidateRoom(room, roomLocation, area.RoomIdRange, rooms, roomLocations, errors);
+				ValidateRoom(room, roomLocation, area.RoomIdRange, rooms, errors);
 			}
 		}
 
-		ValidateExits(rooms, roomLocations, errors);
 		return areas;
 	}
 
@@ -225,7 +250,6 @@ public static class GameDataLoader
 		string roomLocation,
 		RoomIdRange? roomIdRange,
 		Dictionary<int, Room> rooms,
-		List<(Room Room, string Location)> roomLocations,
 		List<string> errors)
 	{
 		if (room.Id <= 0)
@@ -257,39 +281,58 @@ public static class GameDataLoader
 		if (room.Exits is null)
 		{
 			errors.Add($"{roomLocation}: exits must be an object when present.");
-			return;
 		}
-
-		roomLocations.Add((room, roomLocation));
 	}
 
-	private static void ValidateExits(
-		IReadOnlyDictionary<int, Room> rooms,
-		List<(Room Room, string Location)> roomLocations,
-		List<string> errors)
+	private static void ResolveReferences(LoadedObjects objects, List<string> errors)
 	{
-		foreach (var (room, location) in roomLocations)
+		var config = objects.Config;
+		if (config.StartRoom is null)
 		{
-			foreach (var (direction, destination) in room.Exits)
+			errors.Add($"{ConfigFileName}: startRoomId must be a positive room id (got 0).");
+		}
+		else if (!objects.Rooms.TryGetValue(config.StartRoom.Id, out var startRoom))
+		{
+			errors.Add($"{ConfigFileName}: startRoomId {config.StartRoom.Id} does not match any room.");
+		}
+		else
+		{
+			config.StartRoom = startRoom;
+		}
+
+		foreach (var loadedArea in objects.Areas)
+		{
+			foreach (var room in loadedArea.Area.Rooms)
 			{
-				if (!Directions.TryParse(direction, out _))
+				var location = $"{loadedArea.DisplayPath}: room {room.Id}";
+				var resolvedExits = new Dictionary<Direction, Room>();
+
+				foreach (var (direction, target) in room.Exits)
 				{
-					errors.Add($"{location}: exit '{direction}' has an unknown direction. Valid directions are {ValidDirections}.");
-					continue;
+					var directionKey = Directions.ToKey(direction);
+					if (target is null || target.Id <= 0)
+					{
+						var targetId = target?.Id ?? 0;
+						errors.Add($"{location}: exit '{directionKey}' destination must be a positive room id (got {targetId}).");
+						continue;
+					}
+
+					if (target.Id == room.Id)
+					{
+						errors.Add($"{location}: exit '{directionKey}' cannot point to the same room.");
+						continue;
+					}
+
+					if (!objects.Rooms.TryGetValue(target.Id, out var destination))
+					{
+						errors.Add($"{location}: exit '{directionKey}' points to unknown room {target.Id}.");
+						continue;
+					}
+
+					resolvedExits[direction] = destination;
 				}
 
-				if (destination <= 0)
-				{
-					errors.Add($"{location}: exit '{direction}' destination must be a positive room id (got {destination}).");
-				}
-				else if (destination == room.Id)
-				{
-					errors.Add($"{location}: exit '{direction}' cannot point to the same room.");
-				}
-				else if (!rooms.ContainsKey(destination))
-				{
-					errors.Add($"{location}: exit '{direction}' points to unknown room {destination}.");
-				}
+				room.Exits = resolvedExits;
 			}
 		}
 	}
@@ -335,4 +378,15 @@ public static class GameDataLoader
 	{
 		return Path.GetRelativePath(root, path).Replace('\\', '/');
 	}
+
+	private sealed class LoadedObjects
+	{
+		public required GameConfig Config { get; init; }
+
+		public required List<LoadedArea> Areas { get; init; }
+
+		public required Dictionary<int, Room> Rooms { get; init; }
+	}
+
+	private sealed record LoadedArea(Area Area, string DisplayPath);
 }

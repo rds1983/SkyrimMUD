@@ -1,5 +1,7 @@
-﻿using NLog;
+﻿using System.Runtime.InteropServices;
+using NLog;
 using SkyrimMUD.Data;
+using SkyrimMUD.Server;
 
 namespace SkyrimMUD;
 
@@ -9,10 +11,24 @@ public static class Program
 	{
 		Logging.Configure();
 		var logger = LogManager.GetCurrentClassLogger();
+		using var shutdown = new CancellationTokenSource();
+
+		ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
+		{
+			eventArgs.Cancel = true;
+			shutdown.Cancel();
+		};
+		Console.CancelKeyPress += cancelHandler;
+
+		using var sigTerm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+		{
+			context.Cancel = true;
+			shutdown.Cancel();
+		});
 
 		try
 		{
-			return Run(logger);
+			return Run(logger, GameDataLoader.DefaultDataDirectory, shutdown.Token);
 		}
 		catch (Exception exception)
 		{
@@ -21,16 +37,12 @@ public static class Program
 		}
 		finally
 		{
+			Console.CancelKeyPress -= cancelHandler;
 			LogManager.Shutdown();
 		}
 	}
 
-	public static int Run(ILogger logger)
-	{
-		return Run(logger, GameDataLoader.DefaultDataDirectory);
-	}
-
-	public static int Run(ILogger logger, string dataDirectory)
+	public static int Run(ILogger logger, string dataDirectory, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(logger);
 		ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
@@ -43,6 +55,11 @@ public static class Program
 			data.Areas.Count,
 			data.Rooms.Count,
 			dataDirectory);
+
+		var address = ServerBinding.ResolveAddress(data.Config.Server.Host);
+		var server = new MudServer(data, address, data.Config.Server.Port, logger);
+		server.Run(cancellationToken);
+		logger.Info("SkyrimMUD stopped");
 		return 0;
 	}
 }

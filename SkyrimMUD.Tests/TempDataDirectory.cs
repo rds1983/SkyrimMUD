@@ -5,6 +5,7 @@ internal sealed class TempDataDirectory : IDisposable
 	public const string ValidConfig = """
 		{
 			"gameName": "Test Game",
+			"startRoomId": 1,
 			"server": {
 				"host": "127.0.0.1",
 				"port": 4000

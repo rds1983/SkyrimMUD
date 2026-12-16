@@ -9,7 +9,10 @@ This project is developed by coding agents under developer supervision. Follow t
 - Use C#/.NET 10, NLog, and xUnit.
 - Follow `.editorconfig`: use tabs for indentation in C#, JSON, XML/project files, and documentation code examples.
 - Game data and configuration must be JSON under `Data/`; do not hardcode content that belongs in data.
+- Load game data in two phases: deserialize all objects first, then resolve references between them.
+- Implement each game command as its own class derived from `BaseCommand`, using `CommandContext` for session and world access.
 - Preserve the six directions: west, east, north, south, up, down.
+- Keep all session and game state mutations on the single main game-loop thread; network threads may only accept connections, queue input, and flush output.
 - Preserve the progression rules: XP comes from killing mobiles; XP is spent to raise skills at increasing cost; raising skills grants character level(s); each level grants one attribute point (health, magicka, or stamina) and one perk point.
 - Keep `README.md` brief. Put lasting documentation in `Documentation/Admin/` or `Documentation/Player/`.
 - Never mark a task finished without explicit developer confirmation.
@@ -71,6 +74,7 @@ Only after the developer explicitly confirms the task is finished:
 ## Testing Expectations
 
 - Unit tests belong in `SkyrimMUD.Tests/` and must be deterministic; do not depend on external services or wall-clock timing.
+- Do not assert verbatim server reply text; verify server state and behavior, or data-derived content such as names and messages.
 - JSON loading/validation tests must cover both valid and malformed data.
 - Progression tests must verify XP costs, level gains, attribute/perk points, caps, and atomic failure behavior.
 - Server tests must exercise real connections where practical and clean up listeners, clients, tasks, and temporary data.
