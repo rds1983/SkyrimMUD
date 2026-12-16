@@ -1,0 +1,71 @@
+{
+	"id": "crossroads-vale",
+	"name": "Crossroads Vale",
+	"roomIdRange": {
+		"min": 1,
+		"max": 100
+	},
+	"rooms": [
+		{
+			"id": 1,
+			"name": "The Crossroads",
+			"description": "A weathered signpost marks the meeting of four roads. A wooden watchtower with a ladder stands at the edge of the clearing, and a slanted cellar hatch lies open in the earth beside it.",
+			"exits": {
+				"west": 2,
+				"east": 3,
+				"north": 4,
+				"south": 5,
+				"up": 6,
+				"down": 7
+			}
+		},
+		{
+			"id": 2,
+			"name": "West Road",
+			"description": "A rutted road winds west between grey boulders and wind-bent pines. The path disappears into a cold mist.",
+			"exits": {
+				"east": 1
+			}
+		},
+		{
+			"id": 3,
+			"name": "East Road",
+			"description": "The road east runs through low stone walls that border frost-covered fields. A crow calls from a broken fence post.",
+			"exits": {
+				"west": 1
+			}
+		},
+		{
+			"id": 4,
+			"name": "North Road",
+			"description": "The northern track climbs gently between two rocky ridges. Tracks in the mud suggest a cart passed this way recently.",
+			"exits": {
+				"south": 1
+			}
+		},
+		{
+			"id": 5,
+			"name": "South Road",
+			"description": "The southern road follows the edge of a pine wood. Woodsmoke hangs faintly in the still air.",
+			"exits": {
+				"north": 1
+			}
+		},
+		{
+			"id": 6,
+			"name": "Watchtower Top",
+			"description": "From the platform of the old watchtower, the whole vale spreads out below. A rope ladder descends to the crossroads.",
+			"exits": {
+				"down": 1
+			}
+		},
+		{
+			"id": 7,
+			"name": "Old Cellar",
+			"description": "A low stone cellar smells of damp earth and old oak casks. A narrow ladder leads back up through the hatch.",
+			"exits": {
+				"up": 1
+			}
+		}
+	]
+}

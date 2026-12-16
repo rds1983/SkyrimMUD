@@ -23,8 +23,8 @@ Rules:
   Create `SkyrimMUD.slnx`, the `.NET 10` application project in `SkyrimMUD/`, an xUnit test project in `SkyrimMUD.Tests/`, NLog integration, and a proper `.gitignore`.
   Done when `dotnet build SkyrimMUD.slnx` and `dotnet test SkyrimMUD.slnx` pass and application startup is logged through NLog.
 
-- [ ] **T003 — JSON configuration and world-data loading.**
-  Define the `Data/` layout, JSON configuration, serializer settings, models, and a validating loader for game configuration and an initial world schema (areas/rooms/exits). Validation failures must produce clear, actionable errors.
+- [x] **T003 — JSON configuration and world-data loading.**
+  Define the `Data/` layout, JSON configuration, serializer settings, models, and a validating loader for game configuration and an initial world schema (areas with non-overlapping numeric room ID ranges, rooms, and six-direction exits). Validation failures must produce clear, actionable errors.
   Done when the application loads a minimal JSON starter world and tests cover valid and invalid data.
 
 - [ ] **T004 — Minimal TCP server and six-direction movement.**

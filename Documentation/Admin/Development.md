@@ -17,7 +17,7 @@ dotnet build SkyrimMUD.slnx
 dotnet test SkyrimMUD.slnx
 ```
 
-Tests are xUnit tests in `SkyrimMUD.Tests/`.
+Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration and startup logging, game-data loading and validation, direction parsing, and progression of the loading path through temporary data directories.
 
 ## Run
 
@@ -25,7 +25,9 @@ Tests are xUnit tests in `SkyrimMUD.Tests/`.
 dotnet run --project SkyrimMUD/SkyrimMUD.csproj
 ```
 
-The application initializes NLog and writes an informational startup message to the console, then exits with code `0`.
+The application initializes NLog, validates and loads the JSON game data from the `Data/` folder in the output directory, logs the game name and loaded area/room counts, then exits with code `0`. Invalid or missing data is logged at `Fatal` level and returns exit code `1`.
+
+During build, files under `Data/` are copied to the output directory. See [JSON game data](DataFormat.md) for the file layout, schema, ID rules, and validation behavior.
 
 ## Logging
 

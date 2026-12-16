@@ -1,0 +1,539 @@
+using SkyrimMUD.Data;
+
+namespace SkyrimMUD.Tests;
+
+public class GameDataLoaderTests
+{
+	[Fact]
+	public void Load_valid_data_returns_config_areas_and_room_index()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal("Test Game", data.Config.GameName);
+		Assert.Equal("127.0.0.1", data.Config.Server.Host);
+		Assert.Equal(4000, data.Config.Server.Port);
+
+		var area = Assert.Single(data.Areas);
+		Assert.Equal("test-area", area.Id);
+		Assert.Equal("Test Area", area.Name);
+		Assert.Equal(1, area.RoomIdRange.Min);
+		Assert.Equal(100, area.RoomIdRange.Max);
+		Assert.Equal(7, area.Rooms.Count);
+		Assert.Equal(7, data.Rooms.Count);
+
+		var hub = data.Rooms[1];
+		Assert.Equal(6, hub.Exits.Count);
+		Assert.Equal(2, hub.Exits["west"]);
+		Assert.Equal(3, hub.Exits["east"]);
+		Assert.Equal(4, hub.Exits["north"]);
+		Assert.Equal(5, hub.Exits["south"]);
+		Assert.Equal(6, hub.Exits["up"]);
+		Assert.Equal(7, hub.Exits["down"]);
+	}
+
+	[Fact]
+	public void Load_allows_room_without_exits()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/dead-end.json", """
+			{
+				"id": "dead-end",
+				"name": "Dead End",
+				"roomIdRange": {
+					"min": 1,
+					"max": 100
+				},
+				"rooms": [
+					{
+						"id": 8,
+						"name": "Quiet Room",
+						"description": "A quiet dead end."
+					}
+				]
+			}
+			""");
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Empty(data.Rooms[8].Exits);
+	}
+
+	[Fact]
+	public void Load_accepts_comments_and_trailing_commas()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", """
+			{
+				// Game settings
+				"gameName": "Test Game",
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000,
+				},
+			}
+			""");
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal("Test Game", data.Config.GameName);
+	}
+
+	[Fact]
+	public void Load_reports_missing_data_directory()
+	{
+		var missingDirectory = Path.Combine(Path.GetTempPath(), $"SkyrimMUD.Tests-missing-{Guid.NewGuid():N}");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(missingDirectory));
+
+		Assert.Contains(exception.Errors, error => error.Contains("Data directory not found", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public void Load_reports_missing_config_and_areas_directory()
+	{
+		using var dataDirectory = new TempDataDirectory();
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "config.json: File not found.");
+		Assert.Contains(exception.Errors, error => error == "world/areas: Directory not found.");
+	}
+
+	[Fact]
+	public void Load_reports_empty_areas_directory()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		Directory.CreateDirectory(Path.Combine(dataDirectory.Root, "world", "areas"));
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "world/areas: No area JSON files found.");
+	}
+
+	[Theory]
+	[InlineData(0)]
+	[InlineData(65536)]
+	public void Load_reports_invalid_config_values(int port)
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", $$"""
+			{
+				"gameName": "",
+				"server": {
+					"host": " ",
+					"port": {{port}}
+				}
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "config.json: gameName is required and cannot be blank.");
+		Assert.Contains(exception.Errors, error => error == "config.json: server.host is required and cannot be blank.");
+		Assert.Contains(exception.Errors, error => error == $"config.json: server.port must be between 1 and 65535 (got {port}).");
+	}
+
+	[Fact]
+	public void Load_reports_null_server()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", """
+			{
+				"gameName": "Test Game",
+				"server": null
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "config.json: server is required.");
+	}
+
+	[Fact]
+	public void Load_reports_malformed_json_with_file_path()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("world/areas/broken.json", "{ not valid json");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("world/areas/broken.json: Invalid JSON:", error);
+	}
+
+	[Fact]
+	public void Load_rejects_unknown_json_properties()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("world/areas/extra.json", """
+			{
+				"id": "extra-area",
+				"name": "Extra Area",
+				"roomIdRange": {
+					"min": 101,
+					"max": 200
+				},
+				"rooms": [],
+				"unexpected": true
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("world/areas/extra.json: Invalid JSON:", error);
+		Assert.Contains("unexpected", error, StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public void Load_reports_missing_required_properties()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", """
+			{
+				"gameName": "Test Game",
+				"server": {
+					"host": "127.0.0.1"
+				}
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.StartsWith("config.json: Invalid JSON:", error);
+		Assert.Contains("port", error, StringComparison.OrdinalIgnoreCase);
+	}
+
+	[Fact]
+	public void Load_reports_duplicate_area_and_room_ids()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/duplicate-a.json", """
+			{
+				"id": "duplicate-area",
+				"name": "First Area",
+				"roomIdRange": {
+					"min": 1,
+					"max": 100
+				},
+				"rooms": [
+					{
+						"id": 100,
+						"name": "Shared Room",
+						"description": "The first copy."
+					}
+				]
+			}
+			""");
+		dataDirectory.Write("world/areas/duplicate-b.json", """
+			{
+				"id": "duplicate-area",
+				"name": "Second Area",
+				"roomIdRange": {
+					"min": 1,
+					"max": 100
+				},
+				"rooms": [
+					{
+						"id": 100,
+						"name": "Shared Room",
+						"description": "The second copy."
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "world/areas/duplicate-b.json: duplicate area id 'duplicate-area'.");
+		Assert.Contains(exception.Errors, error => error == "world/areas/duplicate-b.json: room 100: duplicate room id 100.");
+	}
+
+	[Fact]
+	public void Load_reports_invalid_area_and_room_fields()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/invalid-fields.json", """
+			{
+				"id": "Bad_ID",
+				"name": "",
+				"roomIdRange": {
+					"min": 1,
+					"max": 100
+				},
+				"rooms": [
+					{
+						"id": 0,
+						"name": "",
+						"description": "",
+						"exits": null
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "world/areas/invalid-fields.json: area id 'Bad_ID' must contain only lowercase letters, digits, and single hyphens (for example, 'starter-area').");
+		Assert.Contains(exception.Errors, error => error == "world/areas/invalid-fields.json: area 'Bad_ID': name is required and cannot be blank.");
+		Assert.Contains(exception.Errors, error => error == "world/areas/invalid-fields.json: rooms[0]: id must be a positive integer.");
+		Assert.Contains(exception.Errors, error => error == "world/areas/invalid-fields.json: rooms[0]: name is required and cannot be blank.");
+		Assert.Contains(exception.Errors, error => error == "world/areas/invalid-fields.json: rooms[0]: description is required and cannot be blank.");
+		Assert.Contains(exception.Errors, error => error == "world/areas/invalid-fields.json: rooms[0]: exits must be an object when present.");
+	}
+
+	[Fact]
+	public void Load_reports_area_without_rooms()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/empty-area.json", """
+			{
+				"id": "empty-area",
+				"name": "Empty Area",
+				"roomIdRange": {
+					"min": 1,
+					"max": 100
+				},
+				"rooms": []
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "world/areas/empty-area.json: area 'empty-area': rooms must contain at least one room.");
+	}
+
+	[Fact]
+	public void Load_reports_unknown_direction()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/bad-direction.json", """
+			{
+				"id": "bad-direction",
+				"name": "Bad Direction",
+				"roomIdRange": {
+					"min": 1,
+					"max": 100
+				},
+				"rooms": [
+					{
+						"id": 90,
+						"name": "Room",
+						"description": "A room.",
+						"exits": { "northeast": 1 }
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "world/areas/bad-direction.json: room 90: exit 'northeast' has an unknown direction. Valid directions are west, east, north, south, up, down.");
+	}
+
+	[Fact]
+	public void Load_reports_invalid_exit_destinations()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/invalid-exits.json", """
+			{
+				"id": "invalid-exits",
+				"name": "Invalid Exits",
+				"roomIdRange": {
+					"min": 1,
+					"max": 100
+				},
+				"rooms": [
+					{
+						"id": 50,
+						"name": "Exit Room",
+						"description": "A room with bad exits.",
+						"exits": {
+							"north": 999,
+							"east": 0,
+							"south": 50
+						}
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "world/areas/invalid-exits.json: room 50: exit 'north' points to unknown room 999.");
+		Assert.Contains(exception.Errors, error => error == "world/areas/invalid-exits.json: room 50: exit 'east' destination must be a positive room id (got 0).");
+		Assert.Contains(exception.Errors, error => error == "world/areas/invalid-exits.json: room 50: exit 'south' cannot point to the same room.");
+	}
+
+	[Fact]
+	public void Load_reports_invalid_room_id_ranges()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/bad-min.json", """
+			{
+				"id": "bad-min",
+				"name": "Bad Min",
+				"roomIdRange": {
+					"min": 0,
+					"max": 100
+				},
+				"rooms": [
+					{
+						"id": 1,
+						"name": "Room",
+						"description": "A room."
+					}
+				]
+			}
+			""");
+		dataDirectory.Write("world/areas/bad-max.json", """
+			{
+				"id": "bad-max",
+				"name": "Bad Max",
+				"roomIdRange": {
+					"min": 200,
+					"max": 100
+				},
+				"rooms": [
+					{
+						"id": 2,
+						"name": "Room",
+						"description": "A room."
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "world/areas/bad-max.json: area 'bad-max': roomIdRange.max must be greater than or equal to roomIdRange.min (got 200-100).");
+		Assert.Contains(exception.Errors, error => error == "world/areas/bad-min.json: area 'bad-min': roomIdRange.min must be a positive integer (got 0).");
+	}
+
+	[Fact]
+	public void Load_reports_null_room_id_range()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/null-range.json", """
+			{
+				"id": "null-range",
+				"name": "Null Range",
+				"roomIdRange": null,
+				"rooms": [
+					{
+						"id": 1,
+						"name": "Room",
+						"description": "A room."
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "world/areas/null-range.json: area 'null-range': roomIdRange is required.");
+	}
+
+	[Fact]
+	public void Load_reports_overlapping_room_id_ranges()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/overlap-a.json", """
+			{
+				"id": "overlap-a",
+				"name": "Overlap A",
+				"roomIdRange": {
+					"min": 1,
+					"max": 100
+				},
+				"rooms": [
+					{
+						"id": 1,
+						"name": "Room A",
+						"description": "A room."
+					}
+				]
+			}
+			""");
+		dataDirectory.Write("world/areas/overlap-b.json", """
+			{
+				"id": "overlap-b",
+				"name": "Overlap B",
+				"roomIdRange": {
+					"min": 50,
+					"max": 150
+				},
+				"rooms": [
+					{
+						"id": 120,
+						"name": "Room B",
+						"description": "A room."
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Equal("world/areas/overlap-b.json: area 'overlap-b': roomIdRange 50-150 overlaps roomIdRange 1-100 of area 'overlap-a'.", error);
+	}
+
+	[Fact]
+	public void Load_reports_room_outside_area_room_id_range()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.Write("config.json", TempDataDirectory.ValidConfig);
+		dataDirectory.Write("world/areas/out-of-range.json", """
+			{
+				"id": "out-of-range",
+				"name": "Out Of Range",
+				"roomIdRange": {
+					"min": 1,
+					"max": 10
+				},
+				"rooms": [
+					{
+						"id": 11,
+						"name": "Room",
+						"description": "A room."
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Equal("world/areas/out-of-range.json: room 11: id is outside the area's roomIdRange 1-10.", error);
+	}
+
+	[Theory]
+	[InlineData(null)]
+	[InlineData("")]
+	[InlineData(" ")]
+	public void Load_rejects_blank_data_directory(string? dataDirectory)
+	{
+		Assert.ThrowsAny<ArgumentException>(() => GameDataLoader.Load(dataDirectory!));
+	}
+}

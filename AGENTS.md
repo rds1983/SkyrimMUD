@@ -7,6 +7,7 @@ This project is developed by coding agents under developer supervision. Follow t
 - Read `README.md`, `AGENTS.md`, `TASKS.md`, and the documentation relevant to the task before changing anything.
 - Check `git status` before starting work and do not overwrite or discard unrelated changes.
 - Use C#/.NET 10, NLog, and xUnit.
+- Follow `.editorconfig`: use tabs for indentation in C#, JSON, XML/project files, and documentation code examples.
 - Game data and configuration must be JSON under `Data/`; do not hardcode content that belongs in data.
 - Preserve the six directions: west, east, north, south, up, down.
 - Preserve the progression rules: XP comes from killing mobiles; XP is spent to raise skills at increasing cost; raising skills grants character level(s); each level grants one attribute point (health, magicka, or stamina) and one perk point.
