@@ -11,6 +11,7 @@ Data/
 	character-rules.json
 	progression-rules.json
 	skills.json
+	perks.json
 	world/
 		areas/
 			starter-area.json
@@ -22,6 +23,7 @@ Data/
 - `character-rules.json` contains character attribute, regeneration, offense, defense, and resistance rules.
 - `progression-rules.json` contains skill cost scaling and character leveling thresholds.
 - `skills.json` contains skill groups and skill definitions.
+- `perks.json` contains perk definitions, ranks, prerequisites, costs, and effects.
 - `world/areas/` contains one area per top-level `.json` file. At least one area file is required.
 
 ## Serializer Conventions
@@ -186,6 +188,53 @@ Rules:
 - Progress required for the next character level at the current character level is `baseProgressRequired + (characterLevel - leveling.startingLevel) * progressRequiredIncreasePerLevel`.
 - A successful skill raise spends the XP cost, increases that skill by one level (up to `maximumLevel`), and adds `progressPerSkillIncrease` progress. While progress meets the threshold, the character gains a level, the threshold is subtracted, and one available attribute point and one available perk point are granted; remaining progress carries toward the next level. XP is awarded only from killing mobiles via `AwardKillExperience`.
 
+## Perks: `perks.json`
+
+```json
+{
+	"perks": [
+		{
+			"id": "weapon-mastery",
+			"name": "Weapon Mastery",
+			"description": "Training with single-handed weapons turns strength into precise, brutal strikes.",
+			"skill": "one-handed",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "attack-power", "value": 4 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 40,
+					"cost": 2,
+					"prerequisites": [
+						{ "perk": "shield-wall", "rank": 1 }
+					],
+					"effects": [
+						{ "type": "attack-power", "value": 8 },
+						{ "type": "critical-chance-percent", "value": 2 }
+					]
+				}
+			]
+		}
+	]
+}
+```
+
+Rules:
+
+- `perks` is required and must contain at least one perk. Perk IDs are unique slugs; names, descriptions, and skills are required.
+- `skill` references a skill definition and is resolved during the second loading phase; unknown skills are reported as errors.
+- `ranks` is required and non-empty. Rank numbers must be consecutive starting at `1`.
+- Each rank requires `skillRequirement` (non-negative minimum skill level; `0` means none), `cost` (positive perk point cost), and a non-empty `effects` array. `prerequisites` is optional and defaults to an empty array.
+- Prerequisites reference another perk ID and rank; broken perk references or missing target ranks are reported during the second loading phase.
+- Effects use `{ "type", "value" }` objects. Supported types are `max-health`, `max-magicka`, `max-stamina`, `health-regen-percent-per-minute`, `magicka-regen-percent-per-minute`, `stamina-regen-percent-per-minute`, `attack-power`, `critical-chance-percent`, `armor`, `defense`, `magic-resistance-percent`, `fire-resistance-percent`, `frost-resistance-percent`, `shock-resistance-percent`, and `poison-resistance-percent`. Integer-valued stats round the effect value to the nearest integer.
+- A learned perk contributes only its currently active rank's effects (higher ranks replace lower-rank effects rather than adding to them). `PerkEffectCalculator` sums active effects into `CharacterStatModifiers` for `CharacterStatsCalculator`.
+
 ## Areas: `world/areas/*.json`
 
 Each file defines one area:
@@ -251,7 +300,7 @@ Accounts/
 
 - Directory names are trimmed and lowercased; `<bucket>` is the first character of the normalized account name.
 - `account.json` contains `name`, `passwordHash`, `createdAtUtc`, and `lastLoginAtUtc`. Passwords are stored only as salted PBKDF2-SHA256 hashes (`pbkdf2-sha256$<iterations>$<salt>$<hash>`).
-- `player.json` contains `name`, `currentRoomId`, `createdAtUtc`, `lastLoginAtUtc`, `attributePoints` (`health`, `magicka`, and `stamina` allocated point counts), `experience`, `characterLevel`, `levelProgress`, `availableAttributePoints`, `availablePerkPoints`, and `skills` (trained skill levels keyed by skill id; omitted skills use `progression-rules.json`'s starting level). Omitted fields default to zero, character level `1`, and empty `skills`. The owning account is defined by the directory, not repeated in the file.
+- `player.json` contains `name`, `currentRoomId`, `createdAtUtc`, `lastLoginAtUtc`, `attributePoints` (`health`, `magicka`, and `stamina` allocated point counts), `experience`, `characterLevel`, `levelProgress`, `availableAttributePoints`, `availablePerkPoints`, `skills` (skill id mapped to `{ "level": n }`), and `perks` (perk id mapped to `{ "rank": n }`). Skill and perk entries resolve to the loaded definitions during account loading; unknown ids are load errors. Omitted fields default to zero, character level `1`, and empty skill/perk maps. The owning account is defined by the directory, not repeated in the file.
 - `logs/yyyy-MM-dd.txt` is the character's daily in-game transcript. Entries are timestamped (`HH:mm:ss`), input lines are prefixed with `> `, and rich-text markup and ANSI codes are removed. Logs are written only while the character is in the world.
 - Account names are 2-20 ASCII letters or digits and must start with a letter. Character names are 2-20 ASCII letters or digits. Names are unique case-insensitively. Passwords are 4-128 characters.
 - Account and character files are optional at startup: a missing `Accounts` directory means no accounts exist yet. Malformed JSON, duplicate names, invalid password hashes, negative attribute points, invalid progression state, and character files whose `currentRoomId` does not exist are reported as file-scoped load errors.
@@ -261,8 +310,8 @@ Accounts/
 
 `SkyrimMUD/Data/GameDataLoader.cs` loads data in two phases.
 
-1. **Object loading.** It deserializes `config.json` (with `config.local.json` overlaid when present), `character-rules.json`, `progression-rules.json`, `skills.json`, and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID. Structural validation checks config fields, character rules, progression rules, skill groups and definitions, area IDs and room ID ranges, room IDs, names, descriptions, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
-2. **Reference resolution.** The starting room, every room exit, and every skill's skill group are resolved to the canonical objects loaded in phase 1. Unknown start room IDs, unknown exit targets, non-positive exit destinations, self-exits, exits to rooms outside the loaded world, and unknown skill groups are reported as errors. Loading fails if any reference cannot be resolved.
+1. **Object loading.** It deserializes `config.json` (with `config.local.json` overlaid when present), `character-rules.json`, `progression-rules.json`, `skills.json`, `perks.json`, and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID. Structural validation checks config fields, character rules, progression rules, skill groups and definitions, perk definitions and effects, area IDs and room ID ranges, room IDs, names, descriptions, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
+2. **Reference resolution.** The starting room, every room exit, every skill's skill group, every perk's skill, and every perk prerequisite are resolved to the canonical objects loaded in phase 1. Unknown start room IDs, unknown exit targets, non-positive exit destinations, self-exits, exits to rooms outside the loaded world, unknown skill groups, unknown perk skills, and broken perk prerequisite references are reported as errors. Loading fails if any reference cannot be resolved.
 
 `GameDataLoadException` exposes each collected error through `Errors` and includes them in the exception message.
 

@@ -1,8 +1,7 @@
-using SkyrimMUD.Configuration;
+using SkyrimMUD.Model;
 using SkyrimMUD.Gameplay;
-using SkyrimMUD.World;
 
-namespace SkyrimMUD.Data;
+namespace SkyrimMUD.Model;
 
 public sealed class GameData
 {
@@ -15,6 +14,8 @@ public sealed class GameData
 	public required CharacterRules CharacterRules { get; init; }
 
 	public required ProgressionRules ProgressionRules { get; init; }
+
+	public required IReadOnlyDictionary<string, PerkDefinition> Perks { get; init; }
 
 	public required IReadOnlyDictionary<string, SkillGroupDefinition> SkillGroups { get; init; }
 

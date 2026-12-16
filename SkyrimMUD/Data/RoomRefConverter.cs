@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using SkyrimMUD.World;
+using SkyrimMUD.Model;
 
 namespace SkyrimMUD.Data;
 

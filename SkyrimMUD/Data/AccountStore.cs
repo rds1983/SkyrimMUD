@@ -1,7 +1,6 @@
 using System.Text.Json;
 using SkyrimMUD.Gameplay;
 using SkyrimMUD.Model;
-using SkyrimMUD.World;
 
 namespace SkyrimMUD.Data;
 
@@ -11,6 +10,8 @@ public sealed class AccountStore
 	private readonly IReadOnlyDictionary<int, Room> _rooms;
 	private readonly int _startRoomId;
 	private readonly ProgressionRules _progressionRules;
+	private readonly IReadOnlyDictionary<string, SkillDefinition> _skills;
+	private readonly IReadOnlyDictionary<string, PerkDefinition> _perks;
 	private readonly Dictionary<string, Account> _accounts = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, Player> _players = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, List<Player>> _playersByAccount = new(StringComparer.OrdinalIgnoreCase);
@@ -23,6 +24,8 @@ public sealed class AccountStore
 		_rooms = data.Rooms;
 		_startRoomId = data.Config.StartRoom.Id;
 		_progressionRules = data.ProgressionRules;
+		_skills = data.Skills;
+		_perks = data.Perks;
 		Load();
 	}
 
@@ -237,6 +240,11 @@ public sealed class AccountStore
 					continue;
 				}
 
+				if (!ResolvePlayerProgressionReferences(player, playerPath, errors))
+				{
+					continue;
+				}
+
 				try
 				{
 					player.Validate();
@@ -268,6 +276,59 @@ public sealed class AccountStore
 		{
 			throw new GameDataLoadException(errors);
 		}
+	}
+
+	private bool ResolvePlayerProgressionReferences(
+		Player player,
+		string displayPath,
+		List<string> errors)
+	{
+		var valid = true;
+		if (player.Skills is not null)
+		{
+			foreach (var (skillId, entry) in player.Skills)
+			{
+				if (entry is null)
+				{
+					errors.Add($"{displayPath}: skill '{skillId}' entry is missing.");
+					valid = false;
+					continue;
+				}
+
+				if (!_skills.TryGetValue(skillId, out var skill))
+				{
+					errors.Add($"{displayPath}: unknown skill '{skillId}'.");
+					valid = false;
+					continue;
+				}
+
+				entry.Skill = skill;
+			}
+		}
+
+		if (player.Perks is not null)
+		{
+			foreach (var (perkId, entry) in player.Perks)
+			{
+				if (entry is null)
+				{
+					errors.Add($"{displayPath}: perk '{perkId}' entry is missing.");
+					valid = false;
+					continue;
+				}
+
+				if (!_perks.TryGetValue(perkId, out var perk))
+				{
+					errors.Add($"{displayPath}: unknown perk '{perkId}'.");
+					valid = false;
+					continue;
+				}
+
+				entry.Perk = perk;
+			}
+		}
+
+		return valid;
 	}
 
 	private T? Deserialize<T>(string path, string displayPath, List<string> errors)

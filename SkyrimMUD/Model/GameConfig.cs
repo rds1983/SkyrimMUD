@@ -1,9 +1,8 @@
 using System.Text.Json.Serialization;
 using SkyrimMUD.Data;
 using SkyrimMUD.Model;
-using SkyrimMUD.World;
 
-namespace SkyrimMUD.Configuration;
+namespace SkyrimMUD.Model;
 
 public sealed class GameConfig
 {

@@ -1,4 +1,4 @@
-using SkyrimMUD.World;
+using SkyrimMUD.Model;
 
 namespace SkyrimMUD.Server.Commands;
 

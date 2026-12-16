@@ -1,6 +1,6 @@
 using SkyrimMUD.Model;
 
-namespace SkyrimMUD.Gameplay;
+namespace SkyrimMUD.Model;
 
 public sealed class CharacterAttributePoints
 {

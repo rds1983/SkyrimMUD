@@ -1,0 +1,290 @@
+{
+	"perks": [
+		{
+			"id": "weapon-mastery",
+			"name": "Weapon Mastery",
+			"description": "Training with single-handed weapons turns strength into precise, brutal strikes.",
+			"skill": "one-handed",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "attack-power", "value": 4 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 40,
+					"cost": 1,
+					"effects": [
+						{ "type": "attack-power", "value": 8 }
+					]
+				},
+				{
+					"rank": 3,
+					"skillRequirement": 60,
+					"cost": 2,
+					"effects": [
+						{ "type": "attack-power", "value": 12 },
+						{ "type": "critical-chance-percent", "value": 3 }
+					]
+				}
+			]
+		},
+		{
+			"id": "shield-wall",
+			"name": "Shield Wall",
+			"description": "You brace against blows and let your shield carry the weight of the fight.",
+			"skill": "block",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "armor", "value": 6 },
+						{ "type": "defense", "value": 2 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 45,
+					"cost": 1,
+					"effects": [
+						{ "type": "armor", "value": 12 },
+						{ "type": "defense", "value": 4 }
+					]
+				}
+			]
+		},
+		{
+			"id": "juggernaut",
+			"name": "Juggernaut",
+			"description": "Heavy armor becomes a second skin against punishment that would fell lesser warriors.",
+			"skill": "heavy-armor",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "armor", "value": 10 },
+						{ "type": "max-health", "value": 10 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 50,
+					"cost": 2,
+					"prerequisites": [
+						{ "perk": "shield-wall", "rank": 1 }
+					],
+					"effects": [
+						{ "type": "armor", "value": 20 },
+						{ "type": "max-health", "value": 20 }
+					]
+				}
+			]
+		},
+		{
+			"id": "marksman",
+			"name": "Marksman",
+			"description": "Steady breath and a practiced eye make every arrow count.",
+			"skill": "archery",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "attack-power", "value": 3 },
+						{ "type": "critical-chance-percent", "value": 2 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 45,
+					"cost": 1,
+					"effects": [
+						{ "type": "attack-power", "value": 6 },
+						{ "type": "critical-chance-percent", "value": 4 }
+					]
+				}
+			]
+		},
+		{
+			"id": "destruction-mastery",
+			"name": "Destruction Mastery",
+			"description": "You channel destruction magic with greater reserves and discipline.",
+			"skill": "destruction",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "max-magicka", "value": 10 },
+						{ "type": "magicka-regen-percent-per-minute", "value": 1 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 40,
+					"cost": 1,
+					"effects": [
+						{ "type": "max-magicka", "value": 20 },
+						{ "type": "magicka-regen-percent-per-minute", "value": 2 }
+					]
+				},
+				{
+					"rank": 3,
+					"skillRequirement": 65,
+					"cost": 2,
+					"effects": [
+						{ "type": "max-magicka", "value": 30 },
+						{ "type": "magicka-regen-percent-per-minute", "value": 3 }
+					]
+				}
+			]
+		},
+		{
+			"id": "restoration-focus",
+			"name": "Restoration Focus",
+			"description": "Mastery of restoration slowly mends the body and bolsters vitality.",
+			"skill": "restoration",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "health-regen-percent-per-minute", "value": 0.5 },
+						{ "type": "max-health", "value": 5 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 45,
+					"cost": 1,
+					"effects": [
+						{ "type": "health-regen-percent-per-minute", "value": 1 },
+						{ "type": "max-health", "value": 10 }
+					]
+				}
+			]
+		},
+		{
+			"id": "evasion",
+			"name": "Evasion",
+			"description": "Light armor training keeps you agile and tireless in battle.",
+			"skill": "light-armor",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "defense", "value": 3 },
+						{ "type": "stamina-regen-percent-per-minute", "value": 1 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 40,
+					"cost": 1,
+					"effects": [
+						{ "type": "defense", "value": 6 },
+						{ "type": "stamina-regen-percent-per-minute", "value": 2 }
+					]
+				}
+			]
+		},
+		{
+			"id": "elemental-warding",
+			"name": "Elemental Warding",
+			"description": "Layered wards turn fire, frost, and lightning aside.",
+			"skill": "alteration",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "magic-resistance-percent", "value": 5 },
+						{ "type": "fire-resistance-percent", "value": 5 },
+						{ "type": "frost-resistance-percent", "value": 5 },
+						{ "type": "shock-resistance-percent", "value": 5 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 45,
+					"cost": 2,
+					"prerequisites": [
+						{ "perk": "destruction-mastery", "rank": 1 }
+					],
+					"effects": [
+						{ "type": "magic-resistance-percent", "value": 10 },
+						{ "type": "fire-resistance-percent", "value": 10 },
+						{ "type": "frost-resistance-percent", "value": 10 },
+						{ "type": "shock-resistance-percent", "value": 10 }
+					]
+				}
+			]
+		},
+		{
+			"id": "shadow-stride",
+			"name": "Shadow Stride",
+			"description": "Patience and quiet movement reserve your stamina for the decisive moment.",
+			"skill": "sneak",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "max-stamina", "value": 10 },
+						{ "type": "stamina-regen-percent-per-minute", "value": 1 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 45,
+					"cost": 1,
+					"effects": [
+						{ "type": "max-stamina", "value": 20 },
+						{ "type": "stamina-regen-percent-per-minute", "value": 2 }
+					]
+				}
+			]
+		},
+		{
+			"id": "alchemical-resilience",
+			"name": "Alchemical Resilience",
+			"description": "Careful preparation of tonics and antidotes hardens you against poison.",
+			"skill": "alchemy",
+			"ranks": [
+				{
+					"rank": 1,
+					"skillRequirement": 20,
+					"cost": 1,
+					"effects": [
+						{ "type": "poison-resistance-percent", "value": 10 },
+						{ "type": "max-health", "value": 5 }
+					]
+				},
+				{
+					"rank": 2,
+					"skillRequirement": 45,
+					"cost": 1,
+					"effects": [
+						{ "type": "poison-resistance-percent", "value": 20 },
+						{ "type": "max-health", "value": 10 }
+					]
+				}
+			]
+		}
+	]
+}

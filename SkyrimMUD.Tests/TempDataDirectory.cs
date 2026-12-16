@@ -1,3 +1,4 @@
+using SkyrimMUD.Model;
 namespace SkyrimMUD.Tests;
 
 internal sealed class TempDataDirectory : IDisposable
@@ -91,6 +92,32 @@ internal sealed class TempDataDirectory : IDisposable
 		}
 		""";
 
+	public const string ValidPerks = """
+		{
+			"perks": [
+				{
+					"id": "weapon-mastery",
+					"name": "Weapon Mastery",
+					"description": "One-handed attacks grow stronger.",
+					"skill": "one-handed",
+					"ranks": [
+						{ "rank": 1, "skillRequirement": 20, "cost": 1, "effects": [ { "type": "attack-power", "value": 4 } ] },
+						{ "rank": 2, "skillRequirement": 40, "cost": 2, "effects": [ { "type": "attack-power", "value": 8 }, { "type": "critical-chance-percent", "value": 2 } ] }
+					]
+				},
+				{
+					"id": "destruction-mastery",
+					"name": "Destruction Mastery",
+					"description": "Destruction reserves grow.",
+					"skill": "destruction",
+					"ranks": [
+						{ "rank": 1, "skillRequirement": 20, "cost": 1, "prerequisites": [ { "perk": "weapon-mastery", "rank": 1 } ], "effects": [ { "type": "max-magicka", "value": 10 }, { "type": "magicka-regen-percent-per-minute", "value": 1 } ] }
+					]
+				}
+			]
+		}
+		""";
+
 	public const string ValidArea = """
 		{
 			"id": "test-area",
@@ -180,6 +207,7 @@ internal sealed class TempDataDirectory : IDisposable
 		Write("character-rules.json", ValidCharacterRules);
 		Write("progression-rules.json", ValidProgressionRules);
 		Write("skills.json", ValidSkills);
+		Write("perks.json", ValidPerks);
 	}
 
 	public void Dispose()

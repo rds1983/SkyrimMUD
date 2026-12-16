@@ -1,5 +1,5 @@
 using SkyrimMUD.Data;
-using SkyrimMUD.World;
+using SkyrimMUD.Model;
 
 namespace SkyrimMUD.Tests;
 
@@ -573,10 +573,12 @@ public class GameDataLoaderTests
 		dataDirectory.Write("skills.json", """
 			{
 				"groups": [
-					{ "id": "combat", "name": "Combat" }
+					{ "id": "combat", "name": "Combat" },
+					{ "id": "magic", "name": "Magic" }
 				],
 				"skills": [
 					{ "id": "one-handed", "name": "One-Handed", "group": "combat" },
+					{ "id": "destruction", "name": "Destruction", "group": "magic" },
 					{ "id": "lost-skill", "name": "Lost Skill", "group": "missing" }
 				]
 			}
@@ -662,6 +664,170 @@ public class GameDataLoaderTests
 		Assert.Contains(exception.Errors, error => error == "progression-rules.json: leveling.progressPerSkillIncrease must be positive (got 0).");
 		Assert.Contains(exception.Errors, error => error == "progression-rules.json: leveling.baseProgressRequired must be positive (got 0).");
 		Assert.Contains(exception.Errors, error => error == "progression-rules.json: leveling.progressRequiredIncreasePerLevel cannot be negative (got -1).");
+	}
+
+	[Fact]
+	public void Load_valid_data_loads_and_resolves_perks()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal(2, data.Perks.Count);
+		var weaponMastery = data.Perks["weapon-mastery"];
+		Assert.Equal("Weapon Mastery", weaponMastery.Name);
+		Assert.Equal("one-handed", weaponMastery.Skill?.Id);
+		Assert.Equal(2, weaponMastery.Ranks.Count);
+		Assert.Equal(20, weaponMastery.Ranks[0].SkillRequirement);
+		Assert.Equal(1, weaponMastery.Ranks[0].Cost);
+		Assert.Equal("attack-power", weaponMastery.Ranks[0].Effects[0].Type);
+		Assert.Equal(4d, weaponMastery.Ranks[0].Effects[0].Value);
+		Assert.Equal(2, weaponMastery.Ranks[1].Cost);
+
+		var destructionMastery = data.Perks["destruction-mastery"];
+		Assert.Equal("destruction", destructionMastery.Skill?.Id);
+		var prerequisite = Assert.Single(destructionMastery.Ranks[0].Prerequisites);
+		Assert.Equal("weapon-mastery", prerequisite.Perk?.Id);
+		Assert.Equal(1, prerequisite.Rank);
+		Assert.Same(weaponMastery, prerequisite.Perk);
+		Assert.Equal("max-magicka", destructionMastery.Ranks[0].Effects[0].Type);
+	}
+
+	[Fact]
+	public void Load_reports_missing_perks_file()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		File.Delete(Path.Combine(dataDirectory.Root, "perks.json"));
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "perks.json: File not found.");
+	}
+
+	[Fact]
+	public void Load_reports_malformed_perks_json()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("perks.json", "{ not valid json");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error.StartsWith("perks.json: Invalid JSON:", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public void Load_reports_invalid_perk_definitions()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("perks.json", """
+			{
+				"perks": [
+					{
+						"id": "weapon-mastery",
+						"name": "Weapon Mastery",
+						"description": "Desc",
+						"skill": "one-handed",
+						"ranks": [
+							{ "rank": 2, "skillRequirement": -1, "cost": 0, "effects": [] }
+						]
+					},
+					{
+						"id": "weapon-mastery",
+						"name": "",
+						"description": "",
+						"skill": "",
+						"ranks": []
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'weapon-mastery' rank 1: rank must be 1 (got 2).");
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'weapon-mastery' rank 1: skillRequirement cannot be negative (got -1).");
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'weapon-mastery' rank 1: cost must be positive (got 0).");
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'weapon-mastery' rank 1: effects must contain at least one effect.");
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'weapon-mastery': duplicate perk id 'weapon-mastery'.");
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'weapon-mastery': name is required and cannot be blank.");
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'weapon-mastery': ranks must contain at least one rank.");
+	}
+
+	[Fact]
+	public void Load_reports_unknown_perk_effect_type()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("perks.json", """
+			{
+				"perks": [
+					{
+						"id": "strange-perk",
+						"name": "Strange Perk",
+						"description": "Desc",
+						"skill": "one-handed",
+						"ranks": [
+							{ "rank": 1, "skillRequirement": 20, "cost": 1, "effects": [ { "type": "teleport", "value": 5 } ] }
+						]
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Equal("perks.json: perk 'strange-perk' rank 1: effects[0] has unknown type 'teleport'.", error);
+	}
+
+	[Fact]
+	public void Load_reports_broken_perk_references()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("perks.json", """
+			{
+				"perks": [
+					{
+						"id": "weapon-mastery",
+						"name": "Weapon Mastery",
+						"description": "Desc",
+						"skill": "one-handed",
+						"ranks": [
+							{ "rank": 1, "skillRequirement": 20, "cost": 1, "effects": [ { "type": "attack-power", "value": 4 } ] }
+						]
+					},
+					{
+						"id": "perk-a",
+						"name": "Perk A",
+						"description": "Desc",
+						"skill": "missing-skill",
+						"ranks": [
+							{ "rank": 1, "skillRequirement": 20, "cost": 1, "prerequisites": [ { "perk": "missing-perk", "rank": 1 } ], "effects": [ { "type": "armor", "value": 5 } ] }
+						]
+					},
+					{
+						"id": "perk-b",
+						"name": "Perk B",
+						"description": "Desc",
+						"skill": "one-handed",
+						"ranks": [
+							{ "rank": 1, "skillRequirement": 20, "cost": 1, "prerequisites": [ { "perk": "weapon-mastery", "rank": 3 } ], "effects": [ { "type": "defense", "value": 5 } ] }
+						]
+					}
+				]
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'perk-a' references unknown skill 'missing-skill'.");
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'perk-a' rank 1 references unknown prerequisite perk 'missing-perk'.");
+		Assert.Contains(exception.Errors, error => error == "perks.json: perk 'perk-b' rank 1 references missing rank 3 of perk 'weapon-mastery'.");
 	}
 
 	[Fact]

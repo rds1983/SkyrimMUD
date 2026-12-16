@@ -53,9 +53,9 @@ Rules:
   Implement the core progression rules: killing mobiles is the XP source; spending XP raises a skill with a cost that rises as the skill level rises; skill increases advance character level progress and can grant one or more character levels; every level grants one attribute point (health, magicka, or stamina) and one perk point. Use Requiem-inspired values and curves; formulas and thresholds must be configurable in JSON.
   Done with `progression-rules.json`, `ProgressionEngine`, persisted progression state, atomic rejection paths, and tests covering skill cost scaling, insufficient XP, level thresholds, multi-level gains, point grants, malformed/invalid rules, and save/reload persistence.
 
-- [ ] **T009 — Requiem-inspired perks and initial skill/perk catalogue.**
+- [x] **T009 — Requiem-inspired perks and initial skill/perk catalogue.**
   Add JSON-defined skills and perks modeled on Skyrim Requiem rather than vanilla Skyrim, adapted to MUD mechanics and tick-based combat: prerequisites, costs, ranks, and effects, plus an initial catalogue with enough depth for character builds. Implement the effects required by the initial catalogue.
-  Done when data validation rejects broken references and tests cover prerequisites, rank upgrades, effects, and serialization.
+  Done with `perks.json`, object-referenced perk/skill/prerequisite models and converters, `PerkEffectCalculator`, learned-perk persistence, and tests covering catalogue validation, prerequisites, rank upgrades, effect aggregation, all supported effect types, and serialization.
 
 - [ ] **T010 — Character and progression commands.**
   Add player commands for viewing stats/skills/perks and spending progression resources, including raising skills, allocating attribute points, and learning perks. Commands must validate currency, points, prerequisites, and caps atomically and explain failures clearly.

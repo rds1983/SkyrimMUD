@@ -1,9 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using SkyrimMUD.Configuration;
+using SkyrimMUD.Model;
 using SkyrimMUD.Gameplay;
-using SkyrimMUD.World;
 
 namespace SkyrimMUD.Data;
 
@@ -13,6 +12,7 @@ public static class GameDataLoader
 	public const string LocalConfigFileName = "config.local.json";
 	public const string CharacterRulesFileName = "character-rules.json";
 	public const string ProgressionRulesFileName = "progression-rules.json";
+	public const string PerksFileName = "perks.json";
 	public const string SkillsFileName = "skills.json";
 	public const string AreasDirectoryRelativePath = "world/areas";
 
@@ -46,6 +46,7 @@ public static class GameDataLoader
 
 		var skillGroups = objects.Skills.Groups.ToDictionary(group => group.Id, StringComparer.Ordinal);
 		var skills = objects.Skills.Skills.ToDictionary(skill => skill.Id, StringComparer.Ordinal);
+		var perks = objects.Perks.Perks.ToDictionary(perk => perk.Id, StringComparer.Ordinal);
 
 		return new GameData
 		{
@@ -54,6 +55,7 @@ public static class GameDataLoader
 			Config = objects.Config,
 			CharacterRules = objects.CharacterRules,
 			ProgressionRules = objects.ProgressionRules,
+			Perks = perks,
 			SkillGroups = skillGroups,
 			Skills = skills,
 			Areas = objects.Areas.Select(loadedArea => loadedArea.Area).ToArray(),
@@ -67,8 +69,9 @@ public static class GameDataLoader
 		var characterRules = LoadCharacterRules(root, errors);
 		var progressionRules = LoadProgressionRules(root, errors);
 		var skills = LoadSkills(root, errors);
+		var perks = LoadPerks(root, errors);
 		var areas = LoadAreas(root, errors, out var rooms);
-		if (config is null || characterRules is null || progressionRules is null || skills is null)
+		if (config is null || characterRules is null || progressionRules is null || skills is null || perks is null)
 		{
 			return null;
 		}
@@ -80,6 +83,7 @@ public static class GameDataLoader
 			CharacterRules = characterRules,
 			ProgressionRules = progressionRules,
 			Skills = skills,
+			Perks = perks,
 			Areas = areas,
 			Rooms = rooms
 		};
@@ -369,6 +373,213 @@ public static class GameDataLoader
 		}
 	}
 
+	private static PerksData? LoadPerks(string root, List<string> errors)
+	{
+		var path = Path.Combine(root, PerksFileName);
+		if (!File.Exists(path))
+		{
+			errors.Add($"{PerksFileName}: File not found.");
+			return null;
+		}
+
+		var data = Deserialize<PerksData>(path, PerksFileName, errors);
+		if (data is null)
+		{
+			return null;
+		}
+
+		ValidatePerks(data, errors);
+		return data;
+	}
+
+	private static void ValidatePerks(PerksData data, List<string> errors)
+	{
+		if (data.Perks is null)
+		{
+			errors.Add($"{PerksFileName}: perks is required.");
+			return;
+		}
+
+		if (data.Perks.Count == 0)
+		{
+			errors.Add($"{PerksFileName}: perks must contain at least one perk.");
+			return;
+		}
+
+		var perkIds = new HashSet<string>(StringComparer.Ordinal);
+		for (var index = 0; index < data.Perks.Count; index++)
+		{
+			var perk = data.Perks[index];
+			if (perk is null)
+			{
+				errors.Add($"{PerksFileName}: perks[{index}]: perk cannot be null.");
+				continue;
+			}
+
+			ValidatePerk(perk, index, perkIds, errors);
+		}
+	}
+
+	private static void ValidatePerk(
+		PerkDefinition perk,
+		int index,
+		HashSet<string> perkIds,
+		List<string> errors)
+	{
+		var location = string.IsNullOrWhiteSpace(perk.Id)
+			? $"{PerksFileName}: perks[{index}]"
+			: $"{PerksFileName}: perk '{perk.Id}'";
+		if (string.IsNullOrWhiteSpace(perk.Id))
+		{
+			errors.Add($"{location}: id is required and cannot be blank.");
+		}
+		else if (!IdPattern.IsMatch(perk.Id))
+		{
+			errors.Add($"{location}: id must contain only lowercase letters, digits, and single hyphens (for example, 'weapon-mastery').");
+		}
+		else if (!perkIds.Add(perk.Id))
+		{
+			errors.Add($"{location}: duplicate perk id '{perk.Id}'.");
+		}
+
+		if (string.IsNullOrWhiteSpace(perk.Name))
+		{
+			errors.Add($"{location}: name is required and cannot be blank.");
+		}
+
+		if (string.IsNullOrWhiteSpace(perk.Description))
+		{
+			errors.Add($"{location}: description is required and cannot be blank.");
+		}
+
+		if (perk.Skill is null || string.IsNullOrWhiteSpace(perk.Skill.Id))
+		{
+			errors.Add($"{location}: skill is required and cannot be blank.");
+		}
+
+		if (perk.Ranks is null)
+		{
+			errors.Add($"{location}: ranks is required.");
+			return;
+		}
+
+		if (perk.Ranks.Count == 0)
+		{
+			errors.Add($"{location}: ranks must contain at least one rank.");
+			return;
+		}
+
+		for (var rankIndex = 0; rankIndex < perk.Ranks.Count; rankIndex++)
+		{
+			ValidatePerkRank(perk, location, rankIndex, perk.Ranks[rankIndex], errors);
+		}
+	}
+
+	private static void ValidatePerkRank(
+		PerkDefinition perk,
+		string perkLocation,
+		int rankIndex,
+		PerkRankDefinition? rank,
+		List<string> errors)
+	{
+		var expectedRank = rankIndex + 1;
+		var rankLocation = $"{perkLocation} rank {expectedRank}";
+		if (rank is null)
+		{
+			errors.Add($"{rankLocation}: rank cannot be null.");
+			return;
+		}
+
+		if (rank.Rank != expectedRank)
+		{
+			errors.Add($"{rankLocation}: rank must be {expectedRank} (got {rank.Rank}).");
+		}
+
+		if (rank.SkillRequirement < 0)
+		{
+			errors.Add($"{rankLocation}: skillRequirement cannot be negative (got {rank.SkillRequirement}).");
+		}
+
+		if (rank.Cost < 1)
+		{
+			errors.Add($"{rankLocation}: cost must be positive (got {rank.Cost}).");
+		}
+
+		if (rank.Prerequisites is null)
+		{
+			errors.Add($"{rankLocation}: prerequisites must be an array.");
+		}
+		else
+		{
+			for (var index = 0; index < rank.Prerequisites.Count; index++)
+			{
+				ValidatePerkPrerequisite(rank.Prerequisites[index], rankLocation, index, errors);
+			}
+		}
+
+		if (rank.Effects is null)
+		{
+			errors.Add($"{rankLocation}: effects is required.");
+		}
+		else if (rank.Effects.Count == 0)
+		{
+			errors.Add($"{rankLocation}: effects must contain at least one effect.");
+		}
+		else
+		{
+			for (var index = 0; index < rank.Effects.Count; index++)
+			{
+				ValidatePerkEffect(rank.Effects[index], rankLocation, index, errors);
+			}
+		}
+	}
+
+	private static void ValidatePerkPrerequisite(
+		PerkPrerequisiteDefinition? prerequisite,
+		string rankLocation,
+		int index,
+		List<string> errors)
+	{
+		if (prerequisite is null)
+		{
+			errors.Add($"{rankLocation}: prerequisites[{index}] cannot be null.");
+			return;
+		}
+
+		if (prerequisite.Perk is null || string.IsNullOrWhiteSpace(prerequisite.Perk.Id))
+		{
+			errors.Add($"{rankLocation}: prerequisites[{index}] perk is required.");
+		}
+
+		if (prerequisite.Rank < 1)
+		{
+			errors.Add($"{rankLocation}: prerequisites[{index}] rank must be positive (got {prerequisite.Rank}).");
+		}
+	}
+
+	private static void ValidatePerkEffect(
+		PerkEffectDefinition? effect,
+		string rankLocation,
+		int index,
+		List<string> errors)
+	{
+		if (effect is null)
+		{
+			errors.Add($"{rankLocation}: effects[{index}] cannot be null.");
+			return;
+		}
+
+		if (!PerkEffectCalculator.IsSupportedEffectType(effect.Type))
+		{
+			errors.Add($"{rankLocation}: effects[{index}] has unknown type '{effect.Type}'.");
+		}
+
+		if (!double.IsFinite(effect.Value))
+		{
+			errors.Add($"{rankLocation}: effects[{index}] value must be finite.");
+		}
+	}
+
 	private static SkillsData? LoadSkills(string root, List<string> errors)
 	{
 		var path = Path.Combine(root, SkillsFileName);
@@ -474,7 +685,7 @@ public static class GameDataLoader
 					errors.Add($"{location}: name is required and cannot be blank.");
 				}
 
-				if (string.IsNullOrWhiteSpace(skill.GroupId))
+				if (skill.Group is null || string.IsNullOrWhiteSpace(skill.Group.Id))
 				{
 					errors.Add($"{location}: group is required and cannot be blank.");
 				}
@@ -795,13 +1006,77 @@ public static class GameDataLoader
 				continue;
 			}
 
-			if (!groupsById.TryGetValue(skill.GroupId, out var group))
+			if (!groupsById.TryGetValue(skill.Group.Id, out var group))
 			{
-				errors.Add($"{SkillsFileName}: skill '{skill.Id}' references unknown group '{skill.GroupId}'.");
+				errors.Add($"{SkillsFileName}: skill '{skill.Id}' references unknown group '{skill.Group.Id}'.");
 			}
 			else
 			{
 				skill.Group = group;
+			}
+		}
+
+		var skillsById = new Dictionary<string, SkillDefinition>(StringComparer.Ordinal);
+		foreach (var skill in objects.Skills.Skills)
+		{
+			if (skill is not null)
+			{
+				skillsById[skill.Id] = skill;
+			}
+		}
+
+		var perksById = new Dictionary<string, PerkDefinition>(StringComparer.Ordinal);
+		foreach (var perk in objects.Perks.Perks)
+		{
+			if (perk is not null)
+			{
+				perksById[perk.Id] = perk;
+			}
+		}
+
+		foreach (var perk in objects.Perks.Perks)
+		{
+			if (perk is null)
+			{
+				continue;
+			}
+
+			if (!skillsById.TryGetValue(perk.Skill.Id, out var perkSkill))
+			{
+				errors.Add($"{PerksFileName}: perk '{perk.Id}' references unknown skill '{perk.Skill.Id}'.");
+			}
+			else
+			{
+				perk.Skill = perkSkill;
+			}
+
+			foreach (var rank in perk.Ranks)
+			{
+				if (rank is null || rank.Prerequisites is null)
+				{
+					continue;
+				}
+
+				foreach (var prerequisite in rank.Prerequisites)
+				{
+					if (prerequisite is null || prerequisite.Perk is null || string.IsNullOrWhiteSpace(prerequisite.Perk.Id))
+					{
+						continue;
+					}
+
+					if (!perksById.TryGetValue(prerequisite.Perk.Id, out var prerequisitePerk))
+					{
+						errors.Add($"{PerksFileName}: perk '{perk.Id}' rank {rank.Rank} references unknown prerequisite perk '{prerequisite.Perk.Id}'.");
+					}
+					else if (prerequisite.Rank < 1 || prerequisite.Rank > prerequisitePerk.Ranks.Count)
+					{
+						errors.Add($"{PerksFileName}: perk '{perk.Id}' rank {rank.Rank} references missing rank {prerequisite.Rank} of perk '{prerequisite.Perk.Id}'.");
+					}
+					else
+					{
+						prerequisite.Perk = prerequisitePerk;
+					}
+				}
 			}
 		}
 	}
@@ -857,6 +1132,8 @@ public static class GameDataLoader
 		public required CharacterRules CharacterRules { get; init; }
 
 		public required ProgressionRules ProgressionRules { get; init; }
+
+		public required PerksData Perks { get; init; }
 
 		public required SkillsData Skills { get; init; }
 

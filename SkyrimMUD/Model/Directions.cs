@@ -1,4 +1,4 @@
-namespace SkyrimMUD.World;
+namespace SkyrimMUD.Model;
 
 public enum Direction
 {

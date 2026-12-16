@@ -1,3 +1,4 @@
+using SkyrimMUD.Model;
 namespace SkyrimMUD.Gameplay;
 
 public static class CharacterStatsCalculator

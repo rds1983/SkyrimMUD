@@ -1,8 +1,9 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using NLog;
 using SkyrimMUD.Data;
 using SkyrimMUD.Server;
 
+using SkyrimMUD.Model;
 namespace SkyrimMUD;
 
 public static class Program

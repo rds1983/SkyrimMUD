@@ -1,4 +1,5 @@
 using SkyrimMUD.Data;
+using SkyrimMUD.Model;
 using SkyrimMUD.Server;
 
 namespace SkyrimMUD;

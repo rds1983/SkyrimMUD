@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SkyrimMUD.Data;
+using SkyrimMUD.Gameplay;
 using SkyrimMUD.Model;
 
 namespace SkyrimMUD.Tests;
@@ -112,6 +113,7 @@ public class AccountStoreTests
 		player.AttributePoints.Health = 2;
 		player.AttributePoints.Magicka = 1;
 		player.AttributePoints.Stamina = 3;
+		player.Perks["weapon-mastery"] = new PlayerPerk(data.Perks["weapon-mastery"], 2);
 		store.SavePlayer(account, player);
 
 		var reloaded = new AccountStore(data);
@@ -122,6 +124,8 @@ public class AccountStoreTests
 		Assert.Equal(2, reloadedPlayer.AttributePoints.Health);
 		Assert.Equal(1, reloadedPlayer.AttributePoints.Magicka);
 		Assert.Equal(3, reloadedPlayer.AttributePoints.Stamina);
+		Assert.Equal(2, reloadedPlayer.Perks["weapon-mastery"].Rank);
+		Assert.Same(data.Perks["weapon-mastery"], reloadedPlayer.Perks["weapon-mastery"].Perk);
 		Assert.Same(reloadedAccount, reloadedPlayer.Account);
 	}
 
@@ -224,6 +228,26 @@ public class AccountStoreTests
 		Assert.Equal(0, reloadedPlayer.AvailableAttributePoints);
 		Assert.Equal(0, reloadedPlayer.AvailablePerkPoints);
 		Assert.Empty(reloadedPlayer.Skills);
+		Assert.Empty(reloadedPlayer.Perks);
+	}
+
+	[Fact]
+	public void Load_reports_negative_perk_rank()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+		var player = store.CreatePlayer(account, "Adventurer");
+		player.Perks["weapon-mastery"] = new PlayerPerk(data.Perks["weapon-mastery"], -1);
+		var path = AccountPaths.GetPlayerFilePath(dataDirectory.Root, account.Name, player.Name);
+		File.WriteAllText(path, JsonSerializer.Serialize(player, JsonDefaults.Options));
+
+		var exception = Assert.Throws<GameDataLoadException>(() => new AccountStore(data));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Contains("invalid perk progress", error);
 	}
 
 	[Fact]

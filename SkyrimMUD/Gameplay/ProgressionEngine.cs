@@ -3,7 +3,7 @@ using SkyrimMUD.Model;
 namespace SkyrimMUD.Gameplay;
 
 public sealed record SkillRaiseResult(
-	string SkillId,
+	SkillDefinition Skill,
 	int PreviousSkillLevel,
 	int NewSkillLevel,
 	long ExperienceSpent,
@@ -17,14 +17,11 @@ public sealed record SkillRaiseResult(
 public sealed class ProgressionEngine
 {
 	private readonly ProgressionRules _rules;
-	private readonly IReadOnlyDictionary<string, SkillDefinition> _skills;
 
-	public ProgressionEngine(ProgressionRules rules, IReadOnlyDictionary<string, SkillDefinition> skills)
+	public ProgressionEngine(ProgressionRules rules)
 	{
 		ArgumentNullException.ThrowIfNull(rules);
-		ArgumentNullException.ThrowIfNull(skills);
 		_rules = rules;
-		_skills = skills;
 	}
 
 	public long GetSkillCost(int currentSkillLevel)
@@ -49,13 +46,13 @@ public sealed class ProgressionEngine
 			(characterLevel - _rules.Leveling.StartingLevel) * _rules.Leveling.ProgressRequiredIncreasePerLevel;
 	}
 
-	public int GetSkillLevel(Player player, string skillId)
+	public int GetSkillLevel(Player player, SkillDefinition skill)
 	{
 		ArgumentNullException.ThrowIfNull(player);
-		GetSkillDefinition(skillId);
-		if (player.Skills is not null && player.Skills.TryGetValue(skillId, out var level))
+		ArgumentNullException.ThrowIfNull(skill);
+		if (player.Skills is not null && player.Skills.TryGetValue(skill.Id, out var entry) && entry is not null)
 		{
-			return level;
+			return entry.Level;
 		}
 
 		return _rules.Skills.StartingLevel;
@@ -72,11 +69,11 @@ public sealed class ProgressionEngine
 		player.Experience += amount;
 	}
 
-	public SkillRaiseResult RaiseSkill(Player player, string skillId)
+	public SkillRaiseResult RaiseSkill(Player player, SkillDefinition skill)
 	{
 		ArgumentNullException.ThrowIfNull(player);
-		var skill = GetSkillDefinition(skillId);
-		var previousLevel = GetSkillLevel(player, skillId);
+		ArgumentNullException.ThrowIfNull(skill);
+		var previousLevel = GetSkillLevel(player, skill);
 		if (previousLevel >= _rules.Skills.MaximumLevel)
 		{
 			throw new GameActionException($"Skill '{skill.Name}' is already at maximum level.");
@@ -90,9 +87,16 @@ public sealed class ProgressionEngine
 		}
 
 		player.Experience -= cost;
-		player.Skills ??= new Dictionary<string, int>(StringComparer.Ordinal);
+		player.Skills ??= new Dictionary<string, PlayerSkill>(StringComparer.Ordinal);
+		if (!player.Skills.TryGetValue(skill.Id, out var entry) || entry is null)
+		{
+			entry = new PlayerSkill(skill, previousLevel);
+			player.Skills[skill.Id] = entry;
+		}
+
+		entry.Skill = skill;
 		var newSkillLevel = previousLevel + 1;
-		player.Skills[skillId] = newSkillLevel;
+		entry.Level = newSkillLevel;
 
 		player.LevelProgress += _rules.Leveling.ProgressPerSkillIncrease;
 		var levelsGained = 0;
@@ -116,7 +120,7 @@ public sealed class ProgressionEngine
 		}
 
 		return new SkillRaiseResult(
-			skillId,
+			skill,
 			previousLevel,
 			newSkillLevel,
 			cost,
@@ -126,16 +130,5 @@ public sealed class ProgressionEngine
 			player.LevelProgress,
 			player.AvailableAttributePoints,
 			player.AvailablePerkPoints);
-	}
-
-	private SkillDefinition GetSkillDefinition(string skillId)
-	{
-		ArgumentException.ThrowIfNullOrWhiteSpace(skillId);
-		if (!_skills.TryGetValue(skillId, out var skill))
-		{
-			throw new GameActionException($"Unknown skill '{skillId}'.");
-		}
-
-		return skill;
 	}
 }

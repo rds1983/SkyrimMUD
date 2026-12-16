@@ -17,7 +17,7 @@ dotnet build SkyrimMUD.slnx
 dotnet test SkyrimMUD.slnx
 ```
 
-Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration, two-phase game-data loading and reference resolution, character rules and derived stats, skill catalogue validation, progression costs and leveling, account and character JSON persistence, direction parsing, server binding, session limits, idle timeouts, command rate limiting, overlong input validation, Telnet framing, multi-client cleanup, player logs, and real TCP server integration using temporary data directories. Server tests assert game state and behavior through published snapshots rather than verbatim reply text.
+Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration, two-phase game-data loading and reference resolution, character rules and derived stats, skill catalogue validation, progression costs and leveling, perk definitions/prerequisites/effects, account and character JSON persistence, direction parsing, server binding, session limits, idle timeouts, command rate limiting, overlong input validation, Telnet framing, multi-client cleanup, player logs, and real TCP server integration using temporary data directories. Server tests assert game state and behavior through published snapshots rather than verbatim reply text.
 
 ## Run
 

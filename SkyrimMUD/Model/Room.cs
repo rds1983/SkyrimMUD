@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using SkyrimMUD.Data;
 
-namespace SkyrimMUD.World;
+namespace SkyrimMUD.Model;
 
 public sealed class Room
 {

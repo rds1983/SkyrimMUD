@@ -25,7 +25,9 @@ public sealed class Player
 
 	public int AvailablePerkPoints { get; set; }
 
-	public Dictionary<string, int> Skills { get; set; } = new(StringComparer.Ordinal);
+	public Dictionary<string, PlayerSkill> Skills { get; set; } = new(StringComparer.Ordinal);
+
+	public Dictionary<string, PlayerPerk> Perks { get; set; } = new(StringComparer.Ordinal);
 
 	[JsonIgnore]
 	public Account? Account { get; set; }
@@ -71,11 +73,34 @@ public sealed class Player
 			throw new GameActionException($"Character '{Name}' has invalid skills.");
 		}
 
-		foreach (var (skillId, level) in Skills)
+		foreach (var (skillId, skill) in Skills)
 		{
-			if (string.IsNullOrWhiteSpace(skillId) || level < 0)
+			if (string.IsNullOrWhiteSpace(skillId)
+				|| skill is null
+				|| skill.Skill is null
+				|| string.IsNullOrWhiteSpace(skill.Skill.Id)
+				|| !string.Equals(skillId, skill.Skill.Id, StringComparison.Ordinal)
+				|| skill.Level < 0)
 			{
 				throw new GameActionException($"Character '{Name}' has invalid skill progress.");
+			}
+		}
+
+		if (Perks is null)
+		{
+			throw new GameActionException($"Character '{Name}' has invalid perks.");
+		}
+
+		foreach (var (perkId, perk) in Perks)
+		{
+			if (string.IsNullOrWhiteSpace(perkId)
+				|| perk is null
+				|| perk.Perk is null
+				|| string.IsNullOrWhiteSpace(perk.Perk.Id)
+				|| !string.Equals(perkId, perk.Perk.Id, StringComparison.Ordinal)
+				|| perk.Rank < 0)
+			{
+				throw new GameActionException($"Character '{Name}' has invalid perk progress.");
 			}
 		}
 
