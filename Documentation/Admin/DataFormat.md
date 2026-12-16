@@ -9,6 +9,7 @@ Data/
 	config.json
 	config.local.json
 	character-rules.json
+	progression-rules.json
 	skills.json
 	world/
 		areas/
@@ -19,6 +20,7 @@ Data/
 - `config.json` contains game and server configuration.
 - `config.local.json` is an optional, git-ignored local override for `config.json`.
 - `character-rules.json` contains character attribute, regeneration, offense, defense, and resistance rules.
+- `progression-rules.json` contains skill cost scaling and character leveling thresholds.
 - `skills.json` contains skill groups and skill definitions.
 - `world/areas/` contains one area per top-level `.json` file. At least one area file is required.
 
@@ -156,6 +158,34 @@ Rules:
 - Each skill's `group` is required and must reference a declared skill group. Group references are resolved during the second loading phase; unknown groups are reported as `skills.json` errors.
 - The shipped catalogue uses the Requiem-style skill groups Combat, Magic, and Stealth.
 
+## Progression Rules: `progression-rules.json`
+
+```json
+{
+	"skills": {
+		"startingLevel": 1,
+		"maximumLevel": 100,
+		"baseCost": 100,
+		"costIncreasePerLevel": 50
+	},
+	"leveling": {
+		"startingLevel": 1,
+		"progressPerSkillIncrease": 1,
+		"baseProgressRequired": 5,
+		"progressRequiredIncreasePerLevel": 1
+	}
+}
+```
+
+Rules:
+
+- `skills.startingLevel` and `leveling.startingLevel` must be positive integers; `skills.maximumLevel` must be greater than `skills.startingLevel`.
+- `skills.baseCost` must be positive; `skills.costIncreasePerLevel` cannot be negative.
+- `leveling.progressPerSkillIncrease` and `leveling.baseProgressRequired` must be positive; `leveling.progressRequiredIncreasePerLevel` cannot be negative.
+- Skill raise cost for the current skill level is `baseCost + (currentSkillLevel - skills.startingLevel) * costIncreasePerLevel`.
+- Progress required for the next character level at the current character level is `baseProgressRequired + (characterLevel - leveling.startingLevel) * progressRequiredIncreasePerLevel`.
+- A successful skill raise spends the XP cost, increases that skill by one level (up to `maximumLevel`), and adds `progressPerSkillIncrease` progress. While progress meets the threshold, the character gains a level, the threshold is subtracted, and one available attribute point and one available perk point are granted; remaining progress carries toward the next level. XP is awarded only from killing mobiles via `AwardKillExperience`.
+
 ## Areas: `world/areas/*.json`
 
 Each file defines one area:
@@ -221,17 +251,17 @@ Accounts/
 
 - Directory names are trimmed and lowercased; `<bucket>` is the first character of the normalized account name.
 - `account.json` contains `name`, `passwordHash`, `createdAtUtc`, and `lastLoginAtUtc`. Passwords are stored only as salted PBKDF2-SHA256 hashes (`pbkdf2-sha256$<iterations>$<salt>$<hash>`).
-- `player.json` contains `name`, `currentRoomId`, `createdAtUtc`, `lastLoginAtUtc`, and `attributePoints` (`health`, `magicka`, and `stamina` allocated point counts, defaulting to zero when omitted). The owning account is defined by the directory, not repeated in the file.
+- `player.json` contains `name`, `currentRoomId`, `createdAtUtc`, `lastLoginAtUtc`, `attributePoints` (`health`, `magicka`, and `stamina` allocated point counts), `experience`, `characterLevel`, `levelProgress`, `availableAttributePoints`, `availablePerkPoints`, and `skills` (trained skill levels keyed by skill id; omitted skills use `progression-rules.json`'s starting level). Omitted fields default to zero, character level `1`, and empty `skills`. The owning account is defined by the directory, not repeated in the file.
 - `logs/yyyy-MM-dd.txt` is the character's daily in-game transcript. Entries are timestamped (`HH:mm:ss`), input lines are prefixed with `> `, and rich-text markup and ANSI codes are removed. Logs are written only while the character is in the world.
 - Account names are 2-20 ASCII letters or digits and must start with a letter. Character names are 2-20 ASCII letters or digits. Names are unique case-insensitively. Passwords are 4-128 characters.
-- Account and character files are optional at startup: a missing `Accounts` directory means no accounts exist yet. Malformed JSON, duplicate names, invalid password hashes, negative attribute points, and character files whose `currentRoomId` does not exist are reported as file-scoped load errors.
-- Character state, including the current room, is saved on quit to the main menu, logout, disconnect, reconnect takeover, and server shutdown.
+- Account and character files are optional at startup: a missing `Accounts` directory means no accounts exist yet. Malformed JSON, duplicate names, invalid password hashes, negative attribute points, invalid progression state, and character files whose `currentRoomId` does not exist are reported as file-scoped load errors.
+- Character state, including the current room and progression state, is saved on quit to the main menu, logout, disconnect, reconnect takeover, and server shutdown.
 
 ## Loading Phases
 
 `SkyrimMUD/Data/GameDataLoader.cs` loads data in two phases.
 
-1. **Object loading.** It deserializes `config.json` (with `config.local.json` overlaid when present), `character-rules.json`, `skills.json`, and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID. Structural validation checks config fields, character rules, skill groups and definitions, area IDs and room ID ranges, room IDs, names, descriptions, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
+1. **Object loading.** It deserializes `config.json` (with `config.local.json` overlaid when present), `character-rules.json`, `progression-rules.json`, `skills.json`, and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID. Structural validation checks config fields, character rules, progression rules, skill groups and definitions, area IDs and room ID ranges, room IDs, names, descriptions, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
 2. **Reference resolution.** The starting room, every room exit, and every skill's skill group are resolved to the canonical objects loaded in phase 1. Unknown start room IDs, unknown exit targets, non-positive exit destinations, self-exits, exits to rooms outside the loaded world, and unknown skill groups are reported as errors. Loading fails if any reference cannot be resolved.
 
 `GameDataLoadException` exposes each collected error through `Errors` and includes them in the exception message.

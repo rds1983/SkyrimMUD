@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SkyrimMUD.Gameplay;
 using SkyrimMUD.Model;
 using SkyrimMUD.World;
 
@@ -9,6 +10,7 @@ public sealed class AccountStore
 	private readonly string _dataDirectory;
 	private readonly IReadOnlyDictionary<int, Room> _rooms;
 	private readonly int _startRoomId;
+	private readonly ProgressionRules _progressionRules;
 	private readonly Dictionary<string, Account> _accounts = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, Player> _players = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, List<Player>> _playersByAccount = new(StringComparer.OrdinalIgnoreCase);
@@ -20,6 +22,7 @@ public sealed class AccountStore
 		_dataDirectory = data.DataDirectory;
 		_rooms = data.Rooms;
 		_startRoomId = data.Config.StartRoom.Id;
+		_progressionRules = data.ProgressionRules;
 		Load();
 	}
 
@@ -133,6 +136,7 @@ public sealed class AccountStore
 			Name = normalized,
 			CurrentRoomId = _startRoomId,
 			CreatedAtUtc = DateTime.UtcNow,
+			CharacterLevel = _progressionRules.Leveling.StartingLevel,
 			Account = account
 		};
 		SavePlayer(account, player);

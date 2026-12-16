@@ -49,9 +49,9 @@ Rules:
   Define JSON-backed models and rules modeled on Skyrim Requiem rather than vanilla Skyrim: skill definitions and groups, derived health/magicka/stamina, scarce regeneration, resistances, armor/defense, and basic offensive/defensive stats. Keep tunable values in JSON configuration.
   Done with `character-rules.json`, `skills.json`, derived-stat calculation with modifiers and caps, persisted attribute points, validation, and tests covering baseline values, modifiers, malformed data, and invalid rules.
 
-- [ ] **T008 — Progression engine: XP, skills, levels, and points.**
+- [x] **T008 — Progression engine: XP, skills, levels, and points.**
   Implement the core progression rules: killing mobiles is the XP source; spending XP raises a skill with a cost that rises as the skill level rises; skill increases advance character level progress and can grant one or more character levels; every level grants one attribute point (health, magicka, or stamina) and one perk point. Use Requiem-inspired values and curves; formulas and thresholds must be configurable in JSON.
-  Done when unit tests cover skill cost scaling, insufficient XP, level thresholds, multi-level gains, point grants, and persistence of all progression state.
+  Done with `progression-rules.json`, `ProgressionEngine`, persisted progression state, atomic rejection paths, and tests covering skill cost scaling, insufficient XP, level thresholds, multi-level gains, point grants, malformed/invalid rules, and save/reload persistence.
 
 - [ ] **T009 — Requiem-inspired perks and initial skill/perk catalogue.**
   Add JSON-defined skills and perks modeled on Skyrim Requiem rather than vanilla Skyrim, adapted to MUD mechanics and tick-based combat: prerequisites, costs, ranks, and effects, plus an initial catalogue with enough depth for character builds. Implement the effects required by the initial catalogue.

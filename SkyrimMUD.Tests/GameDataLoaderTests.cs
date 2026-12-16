@@ -589,6 +589,82 @@ public class GameDataLoaderTests
 	}
 
 	[Fact]
+	public void Load_valid_data_loads_progression_rules()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+
+		var data = GameDataLoader.Load(dataDirectory.Root);
+
+		Assert.Equal(1, data.ProgressionRules.Skills.StartingLevel);
+		Assert.Equal(100, data.ProgressionRules.Skills.MaximumLevel);
+		Assert.Equal(100, data.ProgressionRules.Skills.BaseCost);
+		Assert.Equal(50, data.ProgressionRules.Skills.CostIncreasePerLevel);
+		Assert.Equal(1, data.ProgressionRules.Leveling.StartingLevel);
+		Assert.Equal(1, data.ProgressionRules.Leveling.ProgressPerSkillIncrease);
+		Assert.Equal(2, data.ProgressionRules.Leveling.BaseProgressRequired);
+		Assert.Equal(1, data.ProgressionRules.Leveling.ProgressRequiredIncreasePerLevel);
+	}
+
+	[Fact]
+	public void Load_reports_missing_progression_rules_file()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		File.Delete(Path.Combine(dataDirectory.Root, "progression-rules.json"));
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "progression-rules.json: File not found.");
+	}
+
+	[Fact]
+	public void Load_reports_malformed_progression_rules()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("progression-rules.json", "{ not valid json");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error.StartsWith("progression-rules.json: Invalid JSON:", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public void Load_reports_invalid_progression_rules()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("progression-rules.json", """
+			{
+				"skills": {
+					"startingLevel": 0,
+					"maximumLevel": 0,
+					"baseCost": 0,
+					"costIncreasePerLevel": -1
+				},
+				"leveling": {
+					"startingLevel": 0,
+					"progressPerSkillIncrease": 0,
+					"baseProgressRequired": 0,
+					"progressRequiredIncreasePerLevel": -1
+				}
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error == "progression-rules.json: skills.startingLevel must be positive (got 0).");
+		Assert.Contains(exception.Errors, error => error == "progression-rules.json: skills.maximumLevel must be greater than skills.startingLevel (got 0-0).");
+		Assert.Contains(exception.Errors, error => error == "progression-rules.json: skills.baseCost must be positive (got 0).");
+		Assert.Contains(exception.Errors, error => error == "progression-rules.json: skills.costIncreasePerLevel cannot be negative (got -1).");
+		Assert.Contains(exception.Errors, error => error == "progression-rules.json: leveling.startingLevel must be positive (got 0).");
+		Assert.Contains(exception.Errors, error => error == "progression-rules.json: leveling.progressPerSkillIncrease must be positive (got 0).");
+		Assert.Contains(exception.Errors, error => error == "progression-rules.json: leveling.baseProgressRequired must be positive (got 0).");
+		Assert.Contains(exception.Errors, error => error == "progression-rules.json: leveling.progressRequiredIncreasePerLevel cannot be negative (got -1).");
+	}
+
+	[Fact]
 	public void Load_reports_missing_data_directory()
 	{
 		var missingDirectory = Path.Combine(Path.GetTempPath(), $"SkyrimMUD.Tests-missing-{Guid.NewGuid():N}");

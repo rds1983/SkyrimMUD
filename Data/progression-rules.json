@@ -1,0 +1,14 @@
+{
+	"skills": {
+		"startingLevel": 1,
+		"maximumLevel": 100,
+		"baseCost": 100,
+		"costIncreasePerLevel": 50
+	},
+	"leveling": {
+		"startingLevel": 1,
+		"progressPerSkillIncrease": 1,
+		"baseProgressRequired": 5,
+		"progressRequiredIncreasePerLevel": 1
+	}
+}

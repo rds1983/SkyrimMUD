@@ -74,6 +74,23 @@ internal sealed class TempDataDirectory : IDisposable
 		}
 		""";
 
+	public const string ValidProgressionRules = """
+		{
+			"skills": {
+				"startingLevel": 1,
+				"maximumLevel": 100,
+				"baseCost": 100,
+				"costIncreasePerLevel": 50
+			},
+			"leveling": {
+				"startingLevel": 1,
+				"progressPerSkillIncrease": 1,
+				"baseProgressRequired": 2,
+				"progressRequiredIncreasePerLevel": 1
+			}
+		}
+		""";
+
 	public const string ValidArea = """
 		{
 			"id": "test-area",
@@ -161,6 +178,7 @@ internal sealed class TempDataDirectory : IDisposable
 	public void WriteValidCharacterData()
 	{
 		Write("character-rules.json", ValidCharacterRules);
+		Write("progression-rules.json", ValidProgressionRules);
 		Write("skills.json", ValidSkills);
 	}
 

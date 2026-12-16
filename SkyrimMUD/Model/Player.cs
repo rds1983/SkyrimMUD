@@ -15,6 +15,18 @@ public sealed class Player
 
 	public CharacterAttributePoints AttributePoints { get; set; } = new();
 
+	public long Experience { get; set; }
+
+	public int CharacterLevel { get; set; } = 1;
+
+	public int LevelProgress { get; set; }
+
+	public int AvailableAttributePoints { get; set; }
+
+	public int AvailablePerkPoints { get; set; }
+
+	public Dictionary<string, int> Skills { get; set; } = new(StringComparer.Ordinal);
+
 	[JsonIgnore]
 	public Account? Account { get; set; }
 
@@ -33,6 +45,39 @@ public sealed class Player
 		}
 
 		AttributePoints.Validate();
+
+		if (Experience < 0)
+		{
+			throw new GameActionException($"Character '{Name}' has negative experience.");
+		}
+
+		if (CharacterLevel < 1)
+		{
+			throw new GameActionException($"Character '{Name}' has an invalid character level.");
+		}
+
+		if (LevelProgress < 0)
+		{
+			throw new GameActionException($"Character '{Name}' has invalid level progress.");
+		}
+
+		if (AvailableAttributePoints < 0 || AvailablePerkPoints < 0)
+		{
+			throw new GameActionException($"Character '{Name}' has negative available points.");
+		}
+
+		if (Skills is null)
+		{
+			throw new GameActionException($"Character '{Name}' has invalid skills.");
+		}
+
+		foreach (var (skillId, level) in Skills)
+		{
+			if (string.IsNullOrWhiteSpace(skillId) || level < 0)
+			{
+				throw new GameActionException($"Character '{Name}' has invalid skill progress.");
+			}
+		}
 
 		if (CurrentRoomId <= 0)
 		{

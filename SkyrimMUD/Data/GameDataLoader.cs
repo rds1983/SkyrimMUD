@@ -12,6 +12,7 @@ public static class GameDataLoader
 	public const string ConfigFileName = "config.json";
 	public const string LocalConfigFileName = "config.local.json";
 	public const string CharacterRulesFileName = "character-rules.json";
+	public const string ProgressionRulesFileName = "progression-rules.json";
 	public const string SkillsFileName = "skills.json";
 	public const string AreasDirectoryRelativePath = "world/areas";
 
@@ -52,6 +53,7 @@ public static class GameDataLoader
 			ConfigFileUsed = configFileUsed,
 			Config = objects.Config,
 			CharacterRules = objects.CharacterRules,
+			ProgressionRules = objects.ProgressionRules,
 			SkillGroups = skillGroups,
 			Skills = skills,
 			Areas = objects.Areas.Select(loadedArea => loadedArea.Area).ToArray(),
@@ -63,9 +65,10 @@ public static class GameDataLoader
 	{
 		var config = LoadConfig(root, errors, out var configDisplayPath, out configFileUsed);
 		var characterRules = LoadCharacterRules(root, errors);
+		var progressionRules = LoadProgressionRules(root, errors);
 		var skills = LoadSkills(root, errors);
 		var areas = LoadAreas(root, errors, out var rooms);
-		if (config is null || characterRules is null || skills is null)
+		if (config is null || characterRules is null || progressionRules is null || skills is null)
 		{
 			return null;
 		}
@@ -75,6 +78,7 @@ public static class GameDataLoader
 			Config = config,
 			ConfigDisplayPath = configDisplayPath,
 			CharacterRules = characterRules,
+			ProgressionRules = progressionRules,
 			Skills = skills,
 			Areas = areas,
 			Rooms = rooms
@@ -284,6 +288,84 @@ public static class GameDataLoader
 		if (value is < -100 or > 100)
 		{
 			errors.Add($"{CharacterRulesFileName}: {field} must be between -100 and 100 (got {value}).");
+		}
+	}
+
+	private static ProgressionRules? LoadProgressionRules(string root, List<string> errors)
+	{
+		var path = Path.Combine(root, ProgressionRulesFileName);
+		if (!File.Exists(path))
+		{
+			errors.Add($"{ProgressionRulesFileName}: File not found.");
+			return null;
+		}
+
+		var rules = Deserialize<ProgressionRules>(path, ProgressionRulesFileName, errors);
+		if (rules is null)
+		{
+			return null;
+		}
+
+		ValidateProgressionRules(rules, errors);
+		return rules;
+	}
+
+	private static void ValidateProgressionRules(ProgressionRules rules, List<string> errors)
+	{
+		if (rules.Skills is null)
+		{
+			errors.Add($"{ProgressionRulesFileName}: skills is required.");
+		}
+		else
+		{
+			var skills = rules.Skills;
+			if (skills.StartingLevel < 1)
+			{
+				errors.Add($"{ProgressionRulesFileName}: skills.startingLevel must be positive (got {skills.StartingLevel}).");
+			}
+
+			if (skills.MaximumLevel <= skills.StartingLevel)
+			{
+				errors.Add($"{ProgressionRulesFileName}: skills.maximumLevel must be greater than skills.startingLevel (got {skills.StartingLevel}-{skills.MaximumLevel}).");
+			}
+
+			if (skills.BaseCost < 1)
+			{
+				errors.Add($"{ProgressionRulesFileName}: skills.baseCost must be positive (got {skills.BaseCost}).");
+			}
+
+			if (skills.CostIncreasePerLevel < 0)
+			{
+				errors.Add($"{ProgressionRulesFileName}: skills.costIncreasePerLevel cannot be negative (got {skills.CostIncreasePerLevel}).");
+			}
+		}
+
+		if (rules.Leveling is null)
+		{
+			errors.Add($"{ProgressionRulesFileName}: leveling is required.");
+		}
+		else
+		{
+			var leveling = rules.Leveling;
+			if (leveling.StartingLevel < 1)
+			{
+				errors.Add($"{ProgressionRulesFileName}: leveling.startingLevel must be positive (got {leveling.StartingLevel}).");
+			}
+
+			if (leveling.ProgressPerSkillIncrease < 1)
+			{
+				errors.Add($"{ProgressionRulesFileName}: leveling.progressPerSkillIncrease must be positive (got {leveling.ProgressPerSkillIncrease}).");
+			}
+
+			if (leveling.BaseProgressRequired < 1)
+			{
+				errors.Add($"{ProgressionRulesFileName}: leveling.baseProgressRequired must be positive (got {leveling.BaseProgressRequired}).");
+			}
+
+			if (leveling.ProgressRequiredIncreasePerLevel < 0)
+			{
+				errors.Add($"{ProgressionRulesFileName}: leveling.progressRequiredIncreasePerLevel cannot be negative (got {leveling.ProgressRequiredIncreasePerLevel}).");
+			}
 		}
 	}
 
@@ -773,6 +855,8 @@ public static class GameDataLoader
 		public required string ConfigDisplayPath { get; init; }
 
 		public required CharacterRules CharacterRules { get; init; }
+
+		public required ProgressionRules ProgressionRules { get; init; }
 
 		public required SkillsData Skills { get; init; }
 

@@ -14,6 +14,8 @@ public sealed class GameData
 
 	public required CharacterRules CharacterRules { get; init; }
 
+	public required ProgressionRules ProgressionRules { get; init; }
+
 	public required IReadOnlyDictionary<string, SkillGroupDefinition> SkillGroups { get; init; }
 
 	public required IReadOnlyDictionary<string, SkillDefinition> Skills { get; init; }

@@ -97,6 +97,8 @@ public class AccountStoreTests
 
 		var player = store.CreatePlayer(account, "Adventurer");
 		Assert.Equal(1, player.CurrentRoomId);
+		Assert.Equal(1, player.CharacterLevel);
+		Assert.Equal(0, player.Experience);
 		Assert.Same(account, player.Account);
 		Assert.Same(player, Assert.Single(store.GetPlayers(account)));
 
@@ -124,6 +126,36 @@ public class AccountStoreTests
 	}
 
 	[Fact]
+	public void CreatePlayer_uses_configured_starting_character_level()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("progression-rules.json", """
+			{
+				"skills": {
+					"startingLevel": 1,
+					"maximumLevel": 100,
+					"baseCost": 100,
+					"costIncreasePerLevel": 50
+				},
+				"leveling": {
+					"startingLevel": 2,
+					"progressPerSkillIncrease": 1,
+					"baseProgressRequired": 2,
+					"progressRequiredIncreasePerLevel": 1
+				}
+			}
+			""");
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+
+		var player = store.CreatePlayer(account, "Adventurer");
+
+		Assert.Equal(2, player.CharacterLevel);
+	}
+
+	[Fact]
 	public void Load_reports_negative_attribute_points()
 	{
 		using var dataDirectory = new TempDataDirectory();
@@ -143,7 +175,26 @@ public class AccountStoreTests
 	}
 
 	[Fact]
-	public void Load_defaults_missing_attribute_points_to_zero()
+	public void Load_reports_negative_progression_state()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+		var player = store.CreatePlayer(account, "Adventurer");
+		player.Experience = -1;
+		var path = AccountPaths.GetPlayerFilePath(dataDirectory.Root, account.Name, player.Name);
+		File.WriteAllText(path, JsonSerializer.Serialize(player, JsonDefaults.Options));
+
+		var exception = Assert.Throws<GameDataLoadException>(() => new AccountStore(data));
+
+		var error = Assert.Single(exception.Errors);
+		Assert.Contains("negative experience", error);
+	}
+
+	[Fact]
+	public void Load_defaults_missing_attribute_and_progression_fields()
 	{
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.WriteValidGame();
@@ -167,6 +218,12 @@ public class AccountStoreTests
 		Assert.Equal(0, reloadedPlayer.AttributePoints.Health);
 		Assert.Equal(0, reloadedPlayer.AttributePoints.Magicka);
 		Assert.Equal(0, reloadedPlayer.AttributePoints.Stamina);
+		Assert.Equal(0, reloadedPlayer.Experience);
+		Assert.Equal(1, reloadedPlayer.CharacterLevel);
+		Assert.Equal(0, reloadedPlayer.LevelProgress);
+		Assert.Equal(0, reloadedPlayer.AvailableAttributePoints);
+		Assert.Equal(0, reloadedPlayer.AvailablePerkPoints);
+		Assert.Empty(reloadedPlayer.Skills);
 	}
 
 	[Fact]
