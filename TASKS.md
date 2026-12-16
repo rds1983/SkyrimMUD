@@ -19,7 +19,7 @@ Rules:
   Write `README.md`, `TASKS.md`, and `AGENTS.md` with the project vision, roadmap, and agent workflow.
   Done when all three documents exist and are ready for developer review.
 
-- [ ] **T002 — Solution scaffold and logging baseline.**
+- [x] **T002 — Solution scaffold and logging baseline.**
   Create `SkyrimMUD.slnx`, the `.NET 10` application project in `SkyrimMUD/`, an xUnit test project in `SkyrimMUD.Tests/`, NLog integration, and a proper `.gitignore`.
   Done when `dotnet build SkyrimMUD.slnx` and `dotnet test SkyrimMUD.slnx` pass and application startup is logged through NLog.
 

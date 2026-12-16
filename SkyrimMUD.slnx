@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SkyrimMUD.Tests/SkyrimMUD.Tests.csproj" />
+  <Project Path="SkyrimMUD/SkyrimMUD.csproj" />
+</Solution>
