@@ -28,11 +28,23 @@ If the server administrator configured a default player, your first connection m
 | `west`, `east`, `north`, `south`, `up`, `down` | Move through that exit if it exists. |
 | `w`, `e`, `n`, `s`, `u`, `d` | Short aliases for the six directions. |
 | `say <message>` | Talk to other characters in the same room. |
+| `stats` or `score` | View your level, XP, derived stats, resistances, and available points. |
+| `skills` or `skill` | View skill levels and the XP cost for the next raise. |
+| `perks` or `perk` | View perk ranks and next-rank requirements. |
+| `raise <skill>` or `train <skill>` | Spend XP to raise a skill by one. |
+| `allocate <health\|magicka\|stamina>` | Spend one point on health, magicka, or stamina. |
+| `learn <perk>` | Spend perk points to learn or upgrade a perk. |
 | `help` or `h` | Show the command list. |
 | `color` or `colour` | Turn ANSI color output on or off. |
 | `quit` or `logout` | Save the character and return to the main menu. Must be typed in full. |
 
 Most commands can be shortened to a unique prefix, such as `nor` for north, `lo` for look, or `sa` for say. Directions also accept `w`, `e`, `n`, `s`, `u`, `d`; look accepts `l`. `quit` and `logout` cannot be shortened.
+
+`<skill>` accepts a skill id or display name (spaces or hyphens, case-insensitive), and `<perk>` accepts a perk id or display name. Spending XP, attribute points, and perk points is atomic: if validation fails, no state changes.
+
+## Status Prompt
+
+While you are in the world, the server shows a prompt after room views, command responses, and notifications. It lists current health, magicka, and stamina followed by `->`, for example `120hp 80ma 90st ->`. With color enabled, each value changes color as it falls: green, bold yellow, yellow, then red.
 
 ## Progress and Saving
 

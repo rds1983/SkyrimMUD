@@ -1,4 +1,5 @@
 using SkyrimMUD.Console;
+using SkyrimMUD.Gameplay;
 using SkyrimMUD.Model;
 using SkyrimMUD.Server.Handlers;
 
@@ -6,6 +7,7 @@ namespace SkyrimMUD.Server;
 
 internal sealed class ClientSession
 {
+	private bool _promptPending;
 	public ClientSession(IClientConnection connection, int travelerNumber)
 	{
 		Connection = connection;
@@ -78,14 +80,43 @@ internal sealed class ClientSession
 
 	public void Send(string text)
 	{
+		TerminatePrompt();
 		Connection.Send(text);
 		Log?.WriteOutput(RichText.Render(text, false));
 	}
 
 	public void SendLine(string text)
 	{
+		TerminatePrompt();
 		Connection.SendLine(text);
 		Log?.WriteOutput(RichText.Render(text, false));
+	}
+
+	public void Prompt()
+	{
+		if (Player is null)
+		{
+			return;
+		}
+
+		TerminatePrompt();
+		Connection.SendLine(string.Empty);
+		var data = GameContext.GameData;
+		var modifiers = PerkEffectCalculator.CalculateModifiers(Player);
+		var stats = CharacterStatsCalculator.Derive(data.CharacterRules, Player.AttributePoints, modifiers);
+		Connection.Send(PromptRenderer.Render(stats, Connection.SupportsColor));
+		_promptPending = true;
+	}
+
+	private void TerminatePrompt()
+	{
+		if (!_promptPending)
+		{
+			return;
+		}
+
+		Connection.SendLine(string.Empty);
+		_promptPending = false;
 	}
 
 	public void End()

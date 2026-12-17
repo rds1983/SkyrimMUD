@@ -57,7 +57,7 @@ Rules:
   Add JSON-defined skills and perks modeled on Skyrim Requiem rather than vanilla Skyrim, adapted to MUD mechanics and tick-based combat: prerequisites, costs, ranks, and effects, plus an initial catalogue with enough depth for character builds. Implement the effects required by the initial catalogue.
   Done with `perks.json`, object-referenced perk/skill/prerequisite models and converters, `PerkEffectCalculator`, learned-perk persistence, and tests covering catalogue validation, prerequisites, rank upgrades, effect aggregation, all supported effect types, and serialization.
 
-- [ ] **T010 — Character and progression commands.**
+- [x] **T010 — Character and progression commands.**
   Add player commands for viewing stats/skills/perks and spending progression resources, including raising skills, allocating attribute points, and learning perks. Commands must validate currency, points, prerequisites, and caps atomically and explain failures clearly.
   Done when command tests cover successful purchases, every rejection path, and no partial state changes on failure.
 

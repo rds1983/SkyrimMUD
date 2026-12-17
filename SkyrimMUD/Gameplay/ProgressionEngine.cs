@@ -69,6 +69,38 @@ public sealed class ProgressionEngine
 		player.Experience += amount;
 	}
 
+	public int AllocateAttributePoint(Player player, string attribute)
+	{
+		ArgumentNullException.ThrowIfNull(player);
+		if (player.AttributePoints is null)
+		{
+			throw new GameActionException($"Character '{player.Name}' has invalid attribute points.");
+		}
+
+		if (player.AvailableAttributePoints < 1)
+		{
+			throw new GameActionException("No attribute points are available.");
+		}
+
+		switch (attribute?.Trim().ToLowerInvariant())
+		{
+			case "health":
+				player.AttributePoints.Health++;
+				break;
+			case "magicka":
+				player.AttributePoints.Magicka++;
+				break;
+			case "stamina":
+				player.AttributePoints.Stamina++;
+				break;
+			default:
+				throw new ArgumentOutOfRangeException(nameof(attribute));
+		}
+
+		player.AvailableAttributePoints--;
+		return player.AvailableAttributePoints;
+	}
+
 	public SkillRaiseResult RaiseSkill(Player player, SkillDefinition skill)
 	{
 		ArgumentNullException.ThrowIfNull(player);

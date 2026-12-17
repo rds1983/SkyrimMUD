@@ -42,6 +42,7 @@ internal sealed class CommandContext
 		foreach (var occupant in GameContext.Server.GetOtherOccupants(room, Session))
 		{
 			occupant.SendLine(text);
+			occupant.Prompt();
 		}
 	}
 }

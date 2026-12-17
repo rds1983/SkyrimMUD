@@ -52,6 +52,12 @@ Character names are 2-20 ASCII letters or digits and are unique across all accou
 | `look` | `l` | Shows the current room name, description, exits, and other characters present. |
 | `west`, `east`, `north`, `south`, `up`, `down` | `w`, `e`, `n`, `s`, `u`, `d` | Moves through the named exit if present. |
 | `say <message>` | | Sends a message to other characters in the same room. |
+| `stats` | `score` | Shows level, XP, level progress, available points, resources, regeneration, attack power, critical chance, armor, defense, allocated attribute points, and resistances (including active perk effects). |
+| `skills` | `skill` | Lists skills by group with current levels and the XP cost for the next increase. |
+| `perks` | `perk` | Lists perks by group with current/max ranks and the next rank's cost, skill requirement, and prerequisites. |
+| `raise <skill>` | `train` | Spends XP to raise a skill by one level. Unknown skills, insufficient XP, and maximum-level skills are rejected without changing state. |
+| `allocate <health\|magicka\|stamina>` | | Spends one available attribute point on the named attribute. Rejects unknown attributes and missing points without changing state. |
+| `learn <perk>` | | Spends perk points to learn or upgrade a perk. Validates available perk points, skill requirement, previous rank, and prerequisites atomically before changing state. |
 | `help` | `h`, `?` | Lists available commands. |
 | `color` | `colour` | Toggles ANSI color output for the session. |
 | `quit` | `logout` | Saves the character, closes their transcript log, and returns to the main menu. Must be typed in full. |
@@ -64,6 +70,12 @@ Command matching is case-insensitive. Exact aliases take priority. Otherwise a u
 - A blocked or unknown exit does not change room state.
 - A room view contains the room name and description from JSON, the available exits, and the names of other characters in the room.
 - When multiple characters share a room, they appear in session order in room views and movement notifications.
+
+## Status Prompt
+
+While a character is in the world, the server shows a status prompt after room views, command output, errors, and room notifications. Before new output is written, any pending prompt is terminated with a line break; a fresh prompt is sent after the output batch.
+
+The prompt shows current health, magicka, and stamina followed by `->`, for example `120hp 80ma 90st ->`. When color is enabled, each value is colored by its fraction of maximum: green at 75% or more, bold yellow below 75%, yellow below 50%, and red below 25%. When color is disabled, plain text is sent.
 
 ## Character Persistence
 

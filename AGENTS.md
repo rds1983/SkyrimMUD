@@ -18,6 +18,23 @@ This project is developed by coding agents under developer supervision. Follow t
 - Keep `README.md` brief. Put lasting documentation in `Documentation/Admin/` or `Documentation/Player/`.
 - Never mark a task finished without explicit developer confirmation.
 
+## Guidelines
+
+- **Keep `README.md` brief.** Substantive documentation belongs in `Documentation/`, split by audience (Player, Admin). Do not expand the README into a manual.
+- **Game data is JSON, always.** Do not hardcode areas, mobiles, items, player data, configuration, or other game content in C#. Read and write it through the JSON data layer under `Data/`.
+- **New game content goes in `Data/`** as JSON, following the existing file shapes and naming conventions in that tree.
+- **Every behavior change gets tests.** Add or update xUnit tests in `SkyrimMUD.Tests/`.
+- **Never add tests that may fail because of randomness.** Seed the random source (or inject a fixed `Random`) and assert deterministic outcomes; a test must not pass or fail based on dice rolls.
+- **Never add tests that require `Data/` to hold specific values.** The shipped game data is expected to change; test loaders and behavior with self-contained temporary data instead. If you find a test that does either of these, remove it.
+- **Never add tests that assert exact user-facing output text.** Do not match rendered messages, room descriptions, prompts, menus or logs against literal strings; assert observable state instead. If you find such a test, remove it.
+- **Do not recompute expensive values on every access; cache and invalidate.** Derive a value on demand and cache it, clearing the cache when its inputs change. Never recompute a costly calculation eagerly or repeatedly when it could be done lazily.
+- **Do not add enums, flags or options unless they are asked for.** Do not invent flags, settings or configurable switches to model behavior; put the required logic where it is used. Only add one when the user explicitly requests it.
+- **Do not check CI.** After pushing, do not poll GitHub Actions or otherwise inspect the CI status; if the build fails, the user will say so.
+- **Use NLog for logging.** No `Console.WriteLine` debugging left behind.
+- **Keep README and docs in sync** with any structural changes. When a change affects how the game is run, configured, or administered, update the matching doc under `Documentation/` — in particular `Documentation/Admin/` for server and settings changes (`Data/config.json` fields and their behavior and the other JSON schemas under `Data/`).
+- **Update the README code metrics** whenever you add, remove or rename C# files, or change a source file's size materially. Recompute the table in `README.md` → "Code metrics" (files, lines, blank, comment, code, size) from `SkyrimMUD/` and `SkyrimMUD.Tests/`, excluding `bin/` and `obj/`, so it stays accurate rather than drifting.
+- **Follow the existing code style** — nullable reference types enabled, async APIs suffixed with `Async`, one public type per file, standard .NET naming conventions.
+
 ## Task Cycle
 
 ### 1. Select the task
@@ -75,7 +92,7 @@ Only after the developer explicitly confirms the task is finished:
 ## Testing Expectations
 
 - Unit tests belong in `SkyrimMUD.Tests/` and must be deterministic; do not depend on external services or wall-clock timing.
-- Do not assert verbatim server reply text; verify server state and behavior, or data-derived content such as names and messages.
+- Assert observable state and behavior, not rendered messages, room descriptions, prompts, menus, or logs against literal strings. If you find a test that asserts exact user-facing output text, remove it.
 - JSON loading/validation tests must cover both valid and malformed data.
 - Progression tests must verify XP costs, level gains, attribute/perk points, caps, and atomic failure behavior.
 - Server tests must exercise real connections where practical and clean up listeners, clients, tasks, and temporary data.

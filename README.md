@@ -31,6 +31,16 @@ Action RPG MUD engine inspired by *The Elder Scrolls V: Skyrim* and the **Skyrim
 | `TASKS.md` | Roadmap and task tracking |
 | `AGENTS.md` | Agent development workflow |
 
+## Code metrics
+
+C# source in `SkyrimMUD/` and `SkyrimMUD.Tests/`, excluding `bin/` and `obj/`. Lines are split into blank, comment and code; "Code" is the non-blank, non-comment total.
+
+| Project | Files | Lines | Blank | Comment | Code | Size |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `SkyrimMUD` | 69 | 5,794 | 888 | 0 | 4,906 | 144.9 KiB |
+| `SkyrimMUD.Tests` | 21 | 4,034 | 532 | 2 | 3,500 | 125.5 KiB |
+| **Total** | **90** | **9,828** | **1,420** | **2** | **8,406** | **270.4 KiB** |
+
 ## Documentation
 
 - Roadmap: [TASKS.md](TASKS.md)

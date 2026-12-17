@@ -413,6 +413,12 @@ public sealed class MudServer
 			new MoveCommand(),
 			new SayCommand(),
 			new ColorCommand(),
+			new StatsCommand(),
+			new SkillsCommand(),
+			new PerksCommand(),
+			new RaiseSkillCommand(),
+			new AllocateAttributeCommand(),
+			new LearnPerkCommand(),
 			new QuitCommand()
 		};
 		commands.Add(new HelpCommand(commands));

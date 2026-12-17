@@ -14,6 +14,7 @@ internal sealed class GameHandler : SessionHandler
 	public override void OnEnter()
 	{
 		RoomRenderer.Show(new CommandContext(Session, string.Empty, string.Empty));
+		Session.Prompt();
 	}
 
 	public override void Process(string input)
@@ -22,6 +23,7 @@ internal sealed class GameHandler : SessionHandler
 		if (trimmed.Length == 0)
 		{
 			SendLine("[red]Please enter a command.[/red]");
+			Session.Prompt();
 			return;
 		}
 
@@ -36,6 +38,7 @@ internal sealed class GameHandler : SessionHandler
 		{
 			var options = string.Join(", ", resolution.Ambiguous.Select(candidate => candidate.Names.First()));
 			SendLine("[red]Which command? '" + word + "' is ambiguous: " + options + ".[/red]");
+			Session.Prompt();
 			return;
 		}
 
@@ -53,6 +56,7 @@ internal sealed class GameHandler : SessionHandler
 				SendLine("[red]Unknown command. Type 'help' for a list of commands.[/red]");
 			}
 
+			Session.Prompt();
 			return;
 		}
 
