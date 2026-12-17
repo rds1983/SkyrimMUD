@@ -70,7 +70,8 @@ Command matching is case-insensitive. Exact aliases take priority. Otherwise a u
 - A blocked or unknown exit does not change room state.
 - A room view contains the room name and description from JSON, the available exits, and the names of other characters and mobiles in the room. The occupants line is omitted when the room has no other characters or mobiles.
 - When multiple characters share a room, they appear in session order in room views and movement notifications; mobiles follow in spawn order.
-- Mobile spawns are present at startup. Empty spawn slots are refilled together when their area's `repopPeriodSeconds` elapses; living mobiles remain. The world tick runs hostile AI: aggro within the template's `aggroRange`, pursuit within `leashRange`, attacks at the configured interval, and leash resets to the home spawn room.
+- Mobile movement is announced like player movement: players in the old room see the mobile leave in the travel direction, and players in the destination room see it arrive from the opposite direction. A reset announces movement direction when the home room is directly connected; otherwise the old room sees the mobile vanish and the destination sees it appear.
+- Mobile spawns are present at startup. Empty spawn slots are refilled together when their area's `repopPeriodSeconds` elapses; living mobiles remain. The world tick runs hostile AI: aggro within the template's `aggroRange`, pursuit within `leashRange`, attacks at the configured interval, and leash resets to the home spawn room. Aggro, attack, and leash-reset messages are sent to every player in the affected room, with second-person wording for the target and third-person wording for onlookers.
 
 ## Status Prompt
 

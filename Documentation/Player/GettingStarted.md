@@ -54,7 +54,7 @@ By default an inactive connection is disconnected after 5 minutes without input,
 
 While you are in the world, health, magicka, and stamina regenerate slowly according to the server's per-minute rates, capped at their derived maxima. Requiem-style settings may disable health regeneration entirely.
 
-Hostile creatures occupy some rooms. They notice you within their aggro range, pursue you while you remain near their home, and attack at set intervals. If you flee beyond their leash range or leave them without a reachable target, they return to their home room and recover their strength.
+Hostile creatures occupy some rooms. They notice you within their aggro range, pursue you while you remain near their home, and attack at set intervals. You and everyone else in the room see these attacks, including the damage dealt, and see creatures leave and arrive in nearby rooms as they move. If you flee beyond their leash range or leave them without a reachable target, they return to their home room and recover their strength.
 
 ## Example Session
 

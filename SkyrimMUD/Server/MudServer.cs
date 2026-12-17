@@ -51,7 +51,7 @@ public sealed class MudServer
 		var activities = new ActivityScheduler(
 			_timeProvider,
 			exception => _logger.Error(exception, "Scheduled world activity failed."));
-		var mobiles = new MobileManager(Data, activities, GetOnlineCreatures);
+		var mobiles = new MobileManager(Data, activities, GetOnlineCreatures, notify: NotifyCreature);
 		GameContext.Activities = activities;
 		GameContext.Mobiles = mobiles;
 		mobiles.SpawnAll();
@@ -411,6 +411,23 @@ public sealed class MudServer
 			session.Player?.Name,
 			session.Account?.Name,
 			session.CurrentRoom.Id);
+	}
+
+	private void NotifyCreature(Creature creature, string message)
+	{
+		if (creature is not Player player)
+		{
+			return;
+		}
+
+		var session = FindPlayerSession(player);
+		if (session is null)
+		{
+			return;
+		}
+
+		session.SendLine(message);
+		session.Prompt();
 	}
 
 	private IEnumerable<Creature> GetOnlineCreatures()

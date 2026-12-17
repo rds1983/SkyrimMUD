@@ -247,6 +247,45 @@ public class MobileManagerTests
 	}
 
 	[Fact]
+	public void Combat_messages_are_sent_to_everyone_in_the_room()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		var data = WriteGame(dataDirectory, aggroRange: 0, leashRange: 2);
+		var player = CreatePlayer(data, "hero1", "Hero");
+		var ally = CreatePlayer(data, "hero2", "Ally");
+		player.MoveTo(data.Rooms[2]);
+		ally.MoveTo(data.Rooms[2]);
+		var clock = new ManualTimeProvider();
+		using var scheduler = new ActivityScheduler(clock);
+		var notifications = new List<(Creature Recipient, string Message)>();
+		var mobiles = new MobileManager(
+			data,
+			scheduler,
+			() => [player, ally],
+			new Random(1),
+			(recipient, message) => notifications.Add((recipient, message)));
+		mobiles.SpawnAll();
+		var wolf = Assert.Single(mobiles.Instances);
+		scheduler.AddActivity(new MobileAiActivity(mobiles));
+
+		clock.Advance(TimeSpan.FromSeconds(1));
+		scheduler.Tick();
+		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, player));
+		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, ally));
+		Assert.All(notifications, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Message)));
+
+		notifications.Clear();
+		clock.Advance(TimeSpan.FromSeconds(1));
+		scheduler.Tick();
+		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, player));
+		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, ally));
+		Assert.All(notifications, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Message)));
+		Assert.Equal(115, player.Resources.Health);
+		Assert.Equal(120, ally.Resources.Health);
+		Assert.Same(player, wolf.Target);
+	}
+
+	[Fact]
 	public void Players_and_mobiles_are_found_by_keyword()
 	{
 		using var dataDirectory = new TempDataDirectory();
@@ -266,6 +305,44 @@ public class MobileManagerTests
 		Assert.Null(Creature.FindByKeyword(candidates, "missing"));
 		Assert.Null(Creature.FindByKeyword(candidates, " "));
 		Assert.False(wolf.MatchesKeyword("cat"));
+	}
+
+	[Fact]
+	public void Mobile_movement_is_announced_to_old_and_destination_rooms()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		var data = WriteGame(dataDirectory, aggroRange: 0, leashRange: 2);
+		var target = CreatePlayer(data, "hero1", "Hero");
+		var observer = CreatePlayer(data, "hero2", "Ally");
+		target.MoveTo(data.Rooms[2]);
+		observer.MoveTo(data.Rooms[2]);
+		var clock = new ManualTimeProvider();
+		using var scheduler = new ActivityScheduler(clock);
+		var notifications = new List<(Creature Recipient, string Message)>();
+		var mobiles = new MobileManager(
+			data,
+			scheduler,
+			() => [target, observer],
+			new Random(1),
+			(recipient, message) => notifications.Add((recipient, message)));
+		mobiles.SpawnAll();
+		var wolf = Assert.Single(mobiles.Instances);
+		scheduler.AddActivity(new MobileAiActivity(mobiles));
+
+		clock.Advance(TimeSpan.FromSeconds(1));
+		scheduler.Tick();
+		Assert.Same(target, wolf.Target);
+		notifications.Clear();
+
+		target.MoveTo(data.Rooms[1]);
+		clock.Advance(TimeSpan.FromSeconds(1));
+		scheduler.Tick();
+
+		Assert.Equal(1, wolf.CurrentRoom?.Id);
+		Assert.Same(target, wolf.Target);
+		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, observer));
+		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, target));
+		Assert.All(notifications, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Message)));
 	}
 
 	private static GameData WriteGame(
@@ -297,10 +374,13 @@ public class MobileManagerTests
 		return GameDataLoader.Load(dataDirectory.Root);
 	}
 
-	private static Player CreatePlayer(GameData data)
+	private static Player CreatePlayer(
+		GameData data,
+		string accountName = "hero",
+		string characterName = "Adventurer")
 	{
 		var store = new AccountStore(data);
-		var account = store.RegisterAccount("hero", "secret1");
-		return store.CreatePlayer(account, "Adventurer");
+		var account = store.RegisterAccount(accountName, "secret1");
+		return store.CreatePlayer(account, characterName);
 	}
 }
