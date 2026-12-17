@@ -73,7 +73,7 @@ Rules:
   Implement player-facing combat commands and real-time combat using tick-based cooldowns with Requiem-inspired lethality: attacks, armor and defense mitigation, criticals, stamina-aware actions, shared `Creature` damage/death handling, hostile attacks integrated with combat, player death and recovery, loot hook handoff, and XP rewards granted only from killing mobiles. Connect the progression engine to kill rewards.
   Done when tests cover hit resolution, mitigation, cooldowns, player and mobile death, recovery, loot hooks, and XP awards, and an integration test completes a kill through the server.
 
-- [ ] **T014 — Starter town and hunting ground.**
+- [x] **T014 — Starter town and hunting ground.**
   Build an early playable town area and at least one connected hunting area where mobiles spawn and can be fought, using the new mobile, combat, and progression systems with Requiem-inspired static danger and resource scarcity. Include basic town landmarks and services that later shop, guild, and quest tasks expand, and connect the areas to the starting world so a new character can reach town, fight mobiles, gain XP, and return.
   Done when a new character can reach the town, travel to the hunting ground, defeat at least one mobile, gain XP, and return, with tests for the playable loop and world-data validation.
 

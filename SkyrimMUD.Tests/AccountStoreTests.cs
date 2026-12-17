@@ -88,6 +88,30 @@ public class AccountStoreTests
 	}
 
 	[Fact]
+	public void CreatePlayer_spawns_in_configured_start_room()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("config.json", """
+			{
+				"gameName": "Test Game",
+				"startRoomId": 2,
+				"server": {
+					"host": "127.0.0.1",
+					"port": 4000
+				}
+			}
+			""");
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+
+		var player = store.CreatePlayer(account, "Adventurer");
+
+		Assert.Equal(2, player.CurrentRoom?.Id);
+	}
+
+	[Fact]
 	public void CreatePlayer_persists_and_reloads_character_state()
 	{
 		using var dataDirectory = new TempDataDirectory();

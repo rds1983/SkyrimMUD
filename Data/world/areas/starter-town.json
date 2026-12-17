@@ -1,0 +1,55 @@
+{
+	"id": "starter-town",
+	"name": "Ravenshold",
+	"roomIdRange": {
+		"min": 1,
+		"max": 100
+	},
+	"repopPeriodSeconds": 300,
+	"rooms": [
+		{
+			"id": 1,
+			"name": "Ravenshold Gate",
+			"description": "The timber gate of Ravenshold stands open between two stone watch-posts. A worn southern road leads into the pinewoods, while the market square waits just to the north.",
+			"exits": {
+				"north": 2,
+				"south": 101
+			}
+		},
+		{
+			"id": 2,
+			"name": "Market Square",
+			"description": "A cobbled square surrounds an old well. The Wounded Stag Inn stands to the west, Blackiron Smithy to the east, and Raven Hall rises to the north.",
+			"exits": {
+				"south": 1,
+				"west": 3,
+				"east": 4,
+				"north": 5
+			}
+		},
+		{
+			"id": 3,
+			"name": "The Wounded Stag Inn",
+			"description": "A low-beamed tavern thick with peat smoke and the smell of stew. A few travelers sit near the hearth.",
+			"exits": {
+				"east": 2
+			}
+		},
+		{
+			"id": 4,
+			"name": "Blackiron Smithy",
+			"description": "A squat stone smithy with a glowing forge. Tools hang in neat rows along the soot-blackened walls.",
+			"exits": {
+				"west": 2
+			}
+		},
+		{
+			"id": 5,
+			"name": "Raven Hall",
+			"description": "A timber hall with faded banners above the doors. Clerks and messengers move quietly through the entryway.",
+			"exits": {
+				"south": 2
+			}
+		}
+	]
+}

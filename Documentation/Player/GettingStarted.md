@@ -20,6 +20,10 @@ After logging in or registering, the main menu accepts:
 
 If the server administrator configured a default player, your first connection may enter the world directly as that character. Character names are 2-20 ASCII letters or digits and are unique across all accounts. If you choose a character that is already in the game, you are asked whether to reconnect; answering `y` disconnects the old session and resumes the character in its saved room. Output includes ANSI color codes; use the `color` command in the world to turn them on or off.
 
+## Starting World
+
+New characters begin at Ravenshold Gate. North is the Market Square, with the Wounded Stag Inn to the west, Blackiron Smithy to the east, and Raven Hall to the north. South through the gate lies the Old South Road and the Pinewood Hunting Grounds, where hungry wolves and road bandits live. Return north to town to recover between fights.
+
 ## In-Game Commands
 
 | Command | What it does |

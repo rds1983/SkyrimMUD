@@ -589,6 +589,90 @@ public class MudServerTests
 		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
 	}
 
+	[Fact]
+	public async Task Starter_world_playable_loop_moves_to_hunting_ground_kills_and_returns()
+	{
+		var clock = new ManualTimeProvider();
+		await using var fixture = await MudServerFixture.StartAsync(dataDirectory =>
+		{
+			File.Delete(Path.Combine(dataDirectory.Root, "world", "areas", "test-area.json"));
+			dataDirectory.Write("Mobiles/test-wolf.json", """
+				{
+					"id": "test-wolf",
+					"name": "test wolf",
+					"description": "A lean wolf with grey fur.",
+					"level": 1,
+					"maxHealth": 5,
+					"armor": 0,
+					"defense": 0,
+					"minDamage": 5,
+					"maxDamage": 5,
+					"attackIntervalSeconds": 3,
+					"aggroRange": 0,
+					"leashRange": 2,
+					"criticalChancePercent": 5,
+					"experienceReward": 77,
+					"skills": [ { "skill": "one-handed", "level": 5 } ],
+					"loot": [ "wolf-pelt" ]
+				}
+				""");
+			dataDirectory.Write("world/areas/starter-town.json", """
+				{
+					"id": "starter-town",
+					"name": "Test Town",
+					"roomIdRange": { "min": 1, "max": 100 },
+					"repopPeriodSeconds": 300,
+					"rooms": [
+						{ "id": 1, "name": "Gate", "description": "The town gate.", "exits": { "north": 2 } },
+						{ "id": 2, "name": "Square", "description": "The market square.", "exits": { "south": 1, "east": 101 } }
+					]
+				}
+				""");
+			dataDirectory.Write("world/areas/hunting-grounds.json", """
+				{
+					"id": "hunting-grounds",
+					"name": "Test Hunting Grounds",
+					"roomIdRange": { "min": 101, "max": 200 },
+					"repopPeriodSeconds": 120,
+					"rooms": [
+						{ "id": 101, "name": "Old Road", "description": "A road south of town.", "exits": { "west": 2, "east": 102 } },
+						{ "id": 102, "name": "Pinewood Edge", "description": "A clearing in the pines.", "exits": { "west": 101 }, "mobileSpawns": [ "test-wolf" ] }
+					]
+				}
+				""");
+			ConfigureDefaultPlayer(dataDirectory);
+		}, clock);
+
+		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Hero" && entry.CurrentRoomId == 1)
+			&& snapshot.Mobiles.Any(mobile => mobile.DefinitionId == "test-wolf" && mobile.CurrentRoomId == 102));
+
+		await fixture.ExecuteAsync(client, "north");
+		await fixture.ExecuteAsync(client, "east");
+		await fixture.ExecuteAsync(client, "east");
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(session => session.Name == "Hero" && session.CurrentRoomId == 102));
+
+		await fixture.ExecuteAsync(client, "attack wolf");
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Mobiles.All(mobile => mobile.DefinitionId != "test-wolf"));
+		var player = GameContext.Accounts.FindPlayer("Hero")
+			?? throw new InvalidOperationException("Default player was not created.");
+		Assert.Equal(77, player.Experience);
+		Assert.True(player.IsAlive);
+
+		await fixture.ExecuteAsync(client, "west");
+		await fixture.ExecuteAsync(client, "west");
+		await fixture.ExecuteAsync(client, "south");
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(session => session.Name == "Hero" && session.CurrentRoomId == 1));
+		Assert.Equal(1, player.CurrentRoom?.Id);
+
+		await client.SendLinesAsync("quit", "q", "q");
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+	}
+
 	private static void ConfigureDefaultPlayer(
 		TempDataDirectory dataDirectory,
 		int maxConnections = 100,

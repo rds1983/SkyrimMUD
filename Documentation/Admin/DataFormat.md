@@ -14,10 +14,11 @@ Data/
 	perks.json
 	Mobiles/
 		hungry-wolf.json
-		cellar-bandit.json
+		road-bandit.json
 	world/
 		areas/
-			starter-area.json
+			starter-town.json
+			hunting-grounds.json
 			<more-area-files>.json
 ```
 
@@ -68,7 +69,7 @@ Data/
 Rules:
 
 - `gameName`: required, cannot be blank.
-- `startRoomId`: required positive room ID; must match a room in the loaded world.
+- `startRoomId`: required positive room ID; must match a room in the loaded world. New characters spawn in this room, and dead players recover there after their recovery delay.
 - `defaultPlayer`: optional character name. When present and no active session has an account or character logged in, a newly accepted connection enters the world directly as that character. If the name does not match a loaded character, startup logs a warning and normal login is used. Omit this property when not needed.
 - `server`: required object.
 - `server.host`: required; must be an IP address or `localhost`.

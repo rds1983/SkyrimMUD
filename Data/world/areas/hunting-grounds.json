@@ -1,0 +1,59 @@
+{
+	"id": "hunting-grounds",
+	"name": "Pinewood Hunting Grounds",
+	"roomIdRange": {
+		"min": 101,
+		"max": 200
+	},
+	"repopPeriodSeconds": 120,
+	"rooms": [
+		{
+			"id": 101,
+			"name": "Old South Road",
+			"description": "The road narrows as it leaves Ravenshold and winds south beneath wind-bent pines. The gate lies to the north, and the pines close in to the south.",
+			"exits": {
+				"north": 1,
+				"south": 102
+			}
+		},
+		{
+			"id": 102,
+			"name": "Pinewood Edge",
+			"description": "Snow lies in the shadows between tall pines. Tracks cross the trail, and the woods open into a clearing to the east.",
+			"exits": {
+				"north": 101,
+				"east": 103,
+				"south": 104
+			},
+			"mobileSpawns": [ "hungry-wolf" ]
+		},
+		{
+			"id": 103,
+			"name": "Bandit Clearing",
+			"description": "A trampled clearing ringed by dark pines. A cold firepit sits at its center, and scraps of cloth hang from the branches.",
+			"exits": {
+				"west": 102
+			},
+			"mobileSpawns": [ "road-bandit" ]
+		},
+		{
+			"id": 104,
+			"name": "Charred Camp",
+			"description": "A dead campfire smolders amid trampled snow. A narrow track threads east through the thicket.",
+			"exits": {
+				"north": 102,
+				"east": 105
+			},
+			"mobileSpawns": [ "hungry-wolf" ]
+		},
+		{
+			"id": 105,
+			"name": "Deep Thicket",
+			"description": "The pines grow close and black here. The air is still, and every snapped twig seems too loud.",
+			"exits": {
+				"west": 104
+			},
+			"mobileSpawns": [ "road-bandit" ]
+		}
+	]
+}

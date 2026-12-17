@@ -1,7 +1,7 @@
 {
-	"id": "cellar-bandit",
-	"name": "cellar bandit",
-	"description": "A lean cutthroat in worn leathers, blade drawn and eyes fixed on the ladder.",
+	"id": "road-bandit",
+	"name": "road bandit",
+	"description": "A lean bandit in patched leathers, blade held low and eyes watching the road.",
 	"level": 4,
 	"maxHealth": 85,
 	"armor": 4,
@@ -10,7 +10,7 @@
 	"maxDamage": 11,
 	"attackIntervalSeconds": 3,
 	"aggroRange": 0,
-	"leashRange": 1,
+	"leashRange": 2,
 	"criticalChancePercent": 8,
 	"experienceReward": 60,
 	"skills": [
