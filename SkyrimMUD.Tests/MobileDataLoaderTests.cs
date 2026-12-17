@@ -37,7 +37,9 @@ public class MobileDataLoaderTests
 		Assert.Equal(2, mobile.LeashRange);
 		Assert.Equal(5d, mobile.CriticalChancePercent);
 		Assert.Equal(40, mobile.ExperienceReward);
-		Assert.Equal("wolf-pelt", Assert.Single(mobile.Loot));
+		var lootTable = Assert.Single(mobile.Loot);
+		Assert.Equal("wolf-pelt", lootTable.Id);
+		Assert.Same(data.LootTables["wolf-pelt"], lootTable);
 		var skill = Assert.Single(mobile.Skills);
 		Assert.Same(data.Skills["one-handed"], skill.Skill);
 		Assert.Equal(5, skill.Level);
@@ -81,7 +83,7 @@ public class MobileDataLoaderTests
 				"aggroRange": 2,
 				"leashRange": 1,
 				"skills": [ { "skill": "", "level": -1 } ],
-				"loot": [ "" ]
+				"loot": []
 			}
 			""");
 
@@ -93,7 +95,6 @@ public class MobileDataLoaderTests
 		Assert.Contains(exception.Errors, error => error.EndsWith("maxHealth must be positive (got 0).", StringComparison.Ordinal));
 		Assert.Contains(exception.Errors, error => error.EndsWith("leashRange must be greater than or equal to aggroRange (2).", StringComparison.Ordinal));
 		Assert.Contains(exception.Errors, error => error.Contains("skill is required and cannot be blank", StringComparison.Ordinal));
-		Assert.Contains(exception.Errors, error => error.EndsWith("loot[0] cannot be blank.", StringComparison.Ordinal));
 	}
 
 	[Fact]

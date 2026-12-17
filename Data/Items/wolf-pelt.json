@@ -1,0 +1,8 @@
+{
+	"id": "wolf-pelt",
+	"name": "wolf pelt",
+	"description": "A thick grey pelt, still smelling of pine and winter mud.",
+	"weight": 1,
+	"value": 8,
+	"maxStack": 5
+}

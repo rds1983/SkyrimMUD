@@ -13,6 +13,8 @@ public sealed class CharacterRules
 	public required ResistanceRules Resistances { get; init; }
 
 	public CombatRules Combat { get; init; } = new();
+
+	public InventoryRules Inventory { get; init; } = new();
 }
 
 public sealed class AttributeRules

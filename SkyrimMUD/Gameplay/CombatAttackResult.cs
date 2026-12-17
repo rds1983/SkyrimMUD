@@ -12,4 +12,6 @@ public sealed record CombatAttackResult(
 	bool LowStamina,
 	bool DefenderDied,
 	long ExperienceAwarded,
-	IReadOnlyList<string> LootHooks);
+	IReadOnlyList<string> LootHooks,
+	IReadOnlyList<ItemStack> DroppedItems,
+	int GoldAwarded);

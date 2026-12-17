@@ -7,6 +7,7 @@ public sealed class CombatEngine
 	private readonly CharacterRules _rules;
 	private readonly ProgressionRules _progressionRules;
 	private readonly Random _random;
+	private readonly LootGenerator _lootGenerator;
 
 	public CombatEngine(CharacterRules rules, ProgressionRules progressionRules, Random? random = null)
 	{
@@ -15,6 +16,7 @@ public sealed class CombatEngine
 		_rules = rules;
 		_progressionRules = progressionRules;
 		_random = random ?? Random.Shared;
+		_lootGenerator = new LootGenerator(_random);
 	}
 
 	public CombatAttackResult? TryAttack(Creature attacker, Creature defender, DateTimeOffset now)
@@ -72,7 +74,9 @@ public sealed class CombatEngine
 				lowStamina,
 				DefenderDied: false,
 				ExperienceAwarded: 0,
-				LootHooks: Array.Empty<string>());
+				LootHooks: Array.Empty<string>(),
+				DroppedItems: Array.Empty<ItemStack>(),
+				GoldAwarded: 0);
 		}
 
 		var (minDamage, maxDamage) = GetDamageRange(attacker, attackerStats);
@@ -98,13 +102,43 @@ public sealed class CombatEngine
 		var died = !defender.IsAlive;
 		long experienceAwarded = 0;
 		IReadOnlyList<string> lootHooks = Array.Empty<string>();
+		IReadOnlyList<ItemStack> droppedItems = Array.Empty<ItemStack>();
+		var goldAwarded = 0;
 		if (died)
 		{
 			defender.DiedAt = now;
 			defender.NextAttackAt = null;
 			if (defender is MobileInstance mobile)
 			{
-				lootHooks = mobile.Definition.Loot.ToArray();
+				var room = mobile.CurrentRoom;
+				lootHooks = mobile.Definition.Loot.Select(table => table.Id).ToArray();
+				var generatedItems = new List<ItemStack>();
+				foreach (var table in mobile.Definition.Loot)
+				{
+					if (table is null)
+					{
+						continue;
+					}
+
+					var loot = _lootGenerator.Generate(table);
+					foreach (var stack in loot.Items)
+					{
+						generatedItems.Add(stack);
+						if (room is not null)
+						{
+							room.GroundItems.Add(stack.Item, stack.Count);
+						}
+					}
+
+					goldAwarded += loot.Gold;
+				}
+
+				droppedItems = generatedItems;
+				if (goldAwarded > 0)
+				{
+					attacker.Gold += goldAwarded;
+				}
+
 				if (attacker is Player killer)
 				{
 					experienceAwarded = mobile.Definition.ExperienceReward;
@@ -128,13 +162,14 @@ public sealed class CombatEngine
 			lowStamina,
 			died,
 			experienceAwarded,
-			lootHooks);
+			lootHooks,
+			droppedItems,
+			goldAwarded);
 	}
 
 	private CharacterStats DeriveStats(Player player)
 	{
-		var modifiers = PerkEffectCalculator.CalculateModifiers(player);
-		return CharacterStatsCalculator.Derive(_rules, player.AttributePoints, modifiers);
+		return CharacterStatsCalculator.Derive(_rules, player);
 	}
 
 	private int GetAttackIntervalSeconds(Creature creature)

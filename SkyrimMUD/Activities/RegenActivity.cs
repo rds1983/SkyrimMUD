@@ -19,8 +19,7 @@ public sealed class RegenActivity : BaseActivity
 	{
 		foreach (var player in GameContext.GetAllCreatures().OfType<Player>())
 		{
-			var modifiers = PerkEffectCalculator.CalculateModifiers(player);
-			var stats = CharacterStatsCalculator.Derive(_rules, player.AttributePoints, modifiers);
+			var stats = CharacterStatsCalculator.Derive(_rules, player);
 			player.Resources.Regenerate(stats, Period);
 		}
 	}

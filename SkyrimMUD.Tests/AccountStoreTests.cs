@@ -286,6 +286,57 @@ public class AccountStoreTests
 	}
 
 	[Fact]
+	public void CreatePlayer_persists_inventory_equipment_and_gold()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+		var player = store.CreatePlayer(account, "Adventurer");
+		var sword = data.Items["test-sword"];
+		var pelt = data.Items["wolf-pelt"];
+		player.Gold = 17;
+		player.Inventory.Add(sword, 1);
+		player.Inventory.Remove(sword, 1);
+		player.Equipment.Add(new EquippedItem(EquipmentSlot.Weapon, sword));
+		player.Inventory.Add(pelt, 3);
+		store.SavePlayer(account, player);
+
+		var reloaded = new AccountStore(data);
+		var reloadedAccount = reloaded.Login("hero", "secret1");
+		var reloadedPlayer = Assert.Single(reloaded.GetPlayers(reloadedAccount));
+
+		Assert.Equal(17, reloadedPlayer.Gold);
+		Assert.Equal(20, reloadedPlayer.Inventory.Capacity);
+		Assert.Equal(3, reloadedPlayer.Inventory.CountOf(data.Items["wolf-pelt"]));
+		Assert.Same(data.Items["wolf-pelt"], reloadedPlayer.Inventory.Items[0].Item);
+		var equipped = Assert.Single(reloadedPlayer.Equipment);
+		Assert.Equal(EquipmentSlot.Weapon, equipped.Slot);
+		Assert.Same(sword, equipped.Item);
+	}
+
+	[Fact]
+	public void Load_reports_unknown_inventory_and_equipment_items()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+		var player = store.CreatePlayer(account, "Adventurer");
+		player.Inventory.Items.Add(new ItemStack(new ItemDefinition { Id = "missing-item" }, 1));
+		player.Equipment.Add(new EquippedItem(EquipmentSlot.Weapon, new ItemDefinition { Id = "missing-sword", Slot = EquipmentSlot.Weapon }));
+		var path = AccountPaths.GetPlayerFilePath(dataDirectory.Root, account.Name, player.Name);
+		File.WriteAllText(path, JsonSerializer.Serialize(player, JsonDefaults.Options));
+
+		var exception = Assert.Throws<GameDataLoadException>(() => new AccountStore(data));
+
+		Assert.Contains(exception.Errors, error => error.Contains("unknown item 'missing-item'", StringComparison.Ordinal));
+		Assert.Contains(exception.Errors, error => error.Contains("unknown equipped item 'missing-sword'", StringComparison.Ordinal));
+	}
+
+	[Fact]
 	public void Load_reports_negative_perk_rank()
 	{
 		using var dataDirectory = new TempDataDirectory();

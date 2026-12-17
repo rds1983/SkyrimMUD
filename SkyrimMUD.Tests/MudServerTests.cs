@@ -581,12 +581,23 @@ public class MudServerTests
 
 		var player = GameContext.Accounts.FindPlayer("Hero")
 			?? throw new InvalidOperationException("Default player was not created.");
+		var pelt = GameContext.GameData.Items["wolf-pelt"];
 		Assert.Equal(77, player.Experience);
 		Assert.Empty(GameContext.Mobiles.Instances);
 		Assert.True(player.IsAlive);
+		Assert.Equal(1, GameContext.GameData.Rooms[2].GroundItems.CountOf(pelt));
+
+		await fixture.ExecuteAsync(client, "get wolf-pelt");
+		await fixture.WaitForAsync(_ =>
+			player.Inventory.CountOf(pelt) == 1
+			&& GameContext.GameData.Rooms[2].GroundItems.CountOf(pelt) == 0);
 
 		await client.SendLinesAsync("quit", "q", "q");
 		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+		var reloaded = new AccountStore(GameContext.GameData);
+		var reloadedAccount = reloaded.Login("defaultaccount", "secret1");
+		var savedPlayer = Assert.Single(reloaded.GetPlayers(reloadedAccount));
+		Assert.Equal(1, savedPlayer.Inventory.CountOf(pelt));
 	}
 
 	[Fact]

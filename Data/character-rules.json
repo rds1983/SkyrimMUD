@@ -40,5 +40,8 @@
 		"maximumArmorMitigationPercent": 80,
 		"criticalDamageMultiplier": 2,
 		"playerRecoverySeconds": 5
+	},
+	"inventory": {
+		"capacity": 20
 	}
 }

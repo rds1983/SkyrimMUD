@@ -120,6 +120,27 @@ public class CombatEngineTests
 	}
 
 	[Fact]
+	public void Killing_mobile_drops_loot_and_awards_currency()
+	{
+		using var world = new CombatTestWorld();
+		var table = world.Data.LootTables["wolf-pelt"];
+		table.GoldMin = 5;
+		table.GoldMax = 5;
+		world.Wolf.CurrentHealth = 5;
+
+		var result = world.Combat.TryAttack(world.Player, world.Wolf, world.Clock.GetUtcNow());
+
+		Assert.NotNull(result);
+		Assert.True(result.DefenderDied);
+		Assert.Equal(5, result.GoldAwarded);
+		Assert.Equal(5, world.Player.Gold);
+		var dropped = Assert.Single(result.DroppedItems);
+		Assert.Same(world.Data.Items["wolf-pelt"], dropped.Item);
+		Assert.Equal(1, dropped.Count);
+		Assert.Equal(1, world.Data.Rooms[2].GroundItems.CountOf(world.Data.Items["wolf-pelt"]));
+	}
+
+	[Fact]
 	public void Player_death_starts_recovery_and_recovery_activity_restores_at_start()
 	{
 		using var world = new CombatTestWorld(MobileJson(minDamage: 200, maxDamage: 200, maxHealth: 500));

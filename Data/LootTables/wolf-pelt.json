@@ -1,0 +1,13 @@
+{
+	"id": "wolf-pelt",
+	"goldMin": 0,
+	"goldMax": 0,
+	"entries": [
+		{
+			"item": "wolf-pelt",
+			"minCount": 1,
+			"maxCount": 1,
+			"chancePercent": 100
+		}
+	]
+}

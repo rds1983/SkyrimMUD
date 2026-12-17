@@ -21,8 +21,7 @@ internal sealed class StatsCommand : BaseCommand
 
 		var data = GameContext.GameData;
 		var progression = new ProgressionEngine(data.ProgressionRules);
-		var modifiers = PerkEffectCalculator.CalculateModifiers(player);
-		var stats = CharacterStatsCalculator.Derive(data.CharacterRules, player.AttributePoints, modifiers);
+		var stats = CharacterStatsCalculator.Derive(data.CharacterRules, player);
 		var levelProgressRequired = progression.GetLevelProgressRequired(player.CharacterLevel);
 
 		context.WriteLine("[boldcyan]" + player.Name + " - Level " + player.CharacterLevel + "[/boldcyan]");

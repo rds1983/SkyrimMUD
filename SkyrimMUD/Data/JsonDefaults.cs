@@ -20,6 +20,7 @@ public static class JsonDefaults
 			TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
 			WriteIndented = true
 		};
+		options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
 
 		options.MakeReadOnly();
 		return options;

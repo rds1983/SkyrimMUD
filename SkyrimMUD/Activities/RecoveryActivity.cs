@@ -38,8 +38,7 @@ public sealed class RecoveryActivity : BaseActivity
 	private void Recover(Player player)
 	{
 		var oldRoom = player.CurrentRoom;
-		var modifiers = PerkEffectCalculator.CalculateModifiers(player);
-		var stats = CharacterStatsCalculator.Derive(_rules, player.AttributePoints, modifiers);
+		var stats = CharacterStatsCalculator.Derive(_rules, player);
 		player.Resources.RestoreAll(stats.MaxHealth, stats.MaxMagicka, stats.MaxStamina);
 		player.RestoreHealth();
 		player.NextAttackAt = null;

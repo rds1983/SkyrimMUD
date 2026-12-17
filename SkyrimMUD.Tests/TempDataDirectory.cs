@@ -57,6 +57,9 @@ internal sealed class TempDataDirectory : IDisposable
 				"maximumArmorMitigationPercent": 80,
 				"criticalDamageMultiplier": 2,
 				"playerRecoverySeconds": 3
+			},
+			"inventory": {
+				"capacity": 20
 			}
 		}
 		""";
@@ -154,6 +157,62 @@ internal sealed class TempDataDirectory : IDisposable
 		}
 		""";
 
+	public const string ValidItemWolfPelt = """
+		{
+			"id": "wolf-pelt",
+			"name": "wolf pelt",
+			"description": "A thick grey pelt.",
+			"weight": 1,
+			"value": 8,
+			"maxStack": 5
+		}
+		""";
+
+	public const string ValidItemSword = """
+		{
+			"id": "test-sword",
+			"name": "test sword",
+			"description": "A plain iron sword.",
+			"slot": "weapon",
+			"attackPower": 5,
+			"requiredLevel": 1,
+			"requiredSkill": "one-handed",
+			"requiredSkillLevel": 2,
+			"weight": 3,
+			"value": 30
+		}
+		""";
+
+	public const string ValidItemArmor = """
+		{
+			"id": "test-armor",
+			"name": "test armor",
+			"description": "A plain leather cuirass.",
+			"slot": "chest",
+			"armor": 5,
+			"maxHealth": 10,
+			"requiredLevel": 2,
+			"weight": 6,
+			"value": 45
+		}
+		""";
+
+	public const string ValidLootTableWolfPelt = """
+		{
+			"id": "wolf-pelt",
+			"goldMin": 0,
+			"goldMax": 0,
+			"entries": [
+				{
+					"item": "wolf-pelt",
+					"minCount": 1,
+					"maxCount": 1,
+					"chancePercent": 100
+				}
+			]
+		}
+		""";
+
 	public const string ValidArea = """
 		{
 			"id": "test-area",
@@ -235,6 +294,7 @@ internal sealed class TempDataDirectory : IDisposable
 	{
 		Write("config.json", ValidConfig);
 		WriteValidCharacterData();
+		WriteValidItemsAndLoot();
 		Write("world/areas/test-area.json", ValidArea);
 	}
 
@@ -246,8 +306,17 @@ internal sealed class TempDataDirectory : IDisposable
 		Write("perks.json", ValidPerks);
 	}
 
+	public void WriteValidItemsAndLoot()
+	{
+		Write("Items/wolf-pelt.json", ValidItemWolfPelt);
+		Write("Items/test-sword.json", ValidItemSword);
+		Write("Items/test-armor.json", ValidItemArmor);
+		Write("LootTables/wolf-pelt.json", ValidLootTableWolfPelt);
+	}
+
 	public void WriteValidMobiles()
 	{
+		WriteValidItemsAndLoot();
 		Write("Mobiles/test-wolf.json", ValidMobile);
 	}
 

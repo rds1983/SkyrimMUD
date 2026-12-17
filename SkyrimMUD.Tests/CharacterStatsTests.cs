@@ -98,6 +98,42 @@ public class CharacterStatsTests
 	}
 
 	[Fact]
+	public void Derive_applies_equipment_modifiers()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var player = new Player();
+		player.Equipment.Add(new EquippedItem(EquipmentSlot.Weapon, new ItemDefinition
+		{
+			Id = "test-blade",
+			Slot = EquipmentSlot.Weapon,
+			AttackPower = 5
+		}));
+		player.Equipment.Add(new EquippedItem(EquipmentSlot.Chest, new ItemDefinition
+		{
+			Id = "test-cuirass",
+			Slot = EquipmentSlot.Chest,
+			Armor = 5,
+			Defense = 2,
+			MaxHealth = 10,
+			MaxMagicka = 5,
+			MaxStamina = 7,
+			CriticalChancePercent = 3
+		}));
+
+		var stats = CharacterStatsCalculator.Derive(data.CharacterRules, player);
+
+		Assert.Equal(16, stats.AttackPower);
+		Assert.Equal(8d, stats.CriticalChancePercent);
+		Assert.Equal(10, stats.Armor);
+		Assert.Equal(4, stats.Defense);
+		Assert.Equal(130, stats.MaxHealth);
+		Assert.Equal(85, stats.MaxMagicka);
+		Assert.Equal(97, stats.MaxStamina);
+	}
+
+	[Fact]
 	public void Derive_rejects_negative_attribute_points()
 	{
 		using var dataDirectory = new TempDataDirectory();

@@ -1,0 +1,12 @@
+{
+	"id": "bandit-blade",
+	"name": "bandit blade",
+	"description": "A notched iron blade with a leather-wrapped grip.",
+	"slot": "weapon",
+	"attackPower": 5,
+	"requiredLevel": 1,
+	"requiredSkill": "one-handed",
+	"requiredSkillLevel": 0,
+	"weight": 3,
+	"value": 30
+}

@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using SkyrimMUD.Data;
+
 namespace SkyrimMUD.Model;
 
 public sealed class MobileDefinition
@@ -32,5 +35,6 @@ public sealed class MobileDefinition
 
 	public List<MobileSkill> Skills { get; set; } = [];
 
-	public List<string> Loot { get; set; } = [];
+	[JsonConverter(typeof(LootTableRefsJsonConverter))]
+	public List<LootTableDefinition> Loot { get; set; } = [];
 }

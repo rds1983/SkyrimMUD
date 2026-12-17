@@ -16,4 +16,7 @@ public sealed class Room
 
 	[JsonConverter(typeof(MobileSpawnsJsonConverter))]
 	public List<MobileSpawnSlot> MobileSpawns { get; set; } = [];
+
+	[JsonIgnore]
+	public Inventory GroundItems { get; } = new() { Capacity = int.MaxValue };
 }

@@ -52,8 +52,13 @@ Character names are 2-20 ASCII letters or digits and are unique across all accou
 | `look` | `l` | Shows the current room name, description, exits, and other characters and mobiles present. With a target argument, shows the matching creature's name, description, and condition instead. |
 | `west`, `east`, `north`, `south`, `up`, `down` | `w`, `e`, `n`, `s`, `u`, `d` | Moves through the named exit if present. |
 | `attack <target>` | `kill` | Attacks a creature in the room. Enforces the combat cooldown, stamina cost, hit roll, armor mitigation, and criticals. |
+| `get <item> [count]` | `take` | Picks up a matching ground item stack from the current room, subject to inventory capacity and item stack limits. Without a count, picks up as much as fits. |
+| `drop <item> [count]` | | Drops one matching carried item (or the requested count) onto the current room floor. |
+| `equip <item>` | `wear`, `wield` | Equips a carried item into its slot after validating slot availability, required level, and required skill level. |
+| `unequip <slot>` | | Moves an equipped item back into the inventory when space allows. |
+| `inventory` | `inv`, `i` | Lists carried items, equipped items, and gold. |
 | `say <message>` | | Sends a message to other characters in the same room. |
-| `stats` | `score` | Shows level, XP, level progress, available points, resources, regeneration, attack power, critical chance, armor, defense, allocated attribute points, and resistances (including active perk effects). |
+| `stats` | `score` | Shows level, XP, level progress, available points, resources, regeneration, attack power, critical chance, armor, defense, allocated attribute points, and resistances (including active perk and equipment effects). |
 | `skills` | `skill` | Lists skills by group with current levels and the XP cost for the next increase. |
 | `perks` | `perk` | Lists perks by group with current/max ranks and the next rank's cost, skill requirement, and prerequisites. |
 | `raise <skill>` | `train` | Spends XP to raise a skill by one level. Unknown skills, insufficient XP, and maximum-level skills are rejected without changing state. |
@@ -78,7 +83,7 @@ Command matching is case-insensitive. Exact aliases take priority. Otherwise a u
 
 - Attacks against a living creature in the same room use the combat rules in `character-rules.json`. Hit chance starts from the base value and is reduced by the defender's defense; armor reduces damage by its configured percentage, capped by the maximum mitigation; critical hits multiply damage.
 - Player attacks cost stamina and share a cooldown from `combat.attackIntervalSeconds`. Attackers below the stamina cost spend what remains and deal reduced damage.
-- Killing a mobile removes its spawn instance, grants the killer's account character the template's XP reward, and hands off the template's loot hooks. Mobile attacks use the same damage, mitigation, critical, and death rules.
+- Killing a mobile removes its spawn instance, grants the killer's account character the template's XP reward, rolls every loot table listed by the template, drops generated items on the room floor, and awards rolled gold to the killer. Mobile attacks use the same damage, mitigation, critical, and death rules.
 - A player reaching zero health dies and cannot act. After `combat.playerRecoverySeconds`, the player recovers at the starting room with full health, magicka, and stamina.
 - Combat messages are sent to every player in the room, with second-person wording for the target and third-person wording for onlookers; player attack messages also report cooldown, misses, criticals, death, and XP gains.
 
@@ -92,6 +97,6 @@ The prompt shows current health, magicka, and stamina followed by `->`, for exam
 
 - Accounts and characters are stored as JSON under `Data/Accounts`; see [JSON game data](DataFormat.md).
 - Passwords are hashed with salted PBKDF2-SHA256 and are never stored or logged in plaintext.
-- Character state, including the current room, is saved on quit to the main menu, logout, idle timeout, network disconnect, reconnect takeover, and server shutdown. Logging in again resumes the saved room.
+- Character state, including the current room, progression, inventory, equipment, and gold, is saved on quit to the main menu, logout, idle timeout, network disconnect, reconnect takeover, and server shutdown. Logging in again resumes the saved room, items, equipment, and gold.
 - Current health, magicka, and stamina are runtime resources; they start at their derived maxima when the character is created or loaded and regenerate on the world tick. They are not persisted in `player.json`.
 - While a character is in the world, their input and output are appended to `logs/yyyy-MM-dd.txt` in that character's folder under `Data/Accounts`. Transcripts are timestamped, include `> ` before input lines, and contain no rich-text markup or ANSI codes.

@@ -15,6 +15,8 @@ public static class GameDataLoader
 	public const string PerksFileName = "perks.json";
 	public const string SkillsFileName = "skills.json";
 	public const string MobilesDirectoryRelativePath = "Mobiles";
+	public const string ItemsDirectoryRelativePath = "Items";
+	public const string LootTablesDirectoryRelativePath = "LootTables";
 	public const string AreasDirectoryRelativePath = "world/areas";
 
 	private static readonly Regex IdPattern = new(
@@ -61,6 +63,14 @@ public static class GameDataLoader
 				loadedMobile => loadedMobile.Mobile.Id,
 				loadedMobile => loadedMobile.Mobile,
 				StringComparer.Ordinal),
+			Items = objects.Items.ToDictionary(
+				loadedItem => loadedItem.Item.Id,
+				loadedItem => loadedItem.Item,
+				StringComparer.Ordinal),
+			LootTables = objects.LootTables.ToDictionary(
+				loadedTable => loadedTable.Table.Id,
+				loadedTable => loadedTable.Table,
+				StringComparer.Ordinal),
 			SkillGroups = skillGroups,
 			Skills = skills,
 			Areas = objects.Areas.Select(loadedArea => loadedArea.Area).ToArray(),
@@ -76,13 +86,17 @@ public static class GameDataLoader
 		var skills = LoadSkills(root, errors);
 		var perks = LoadPerks(root, errors);
 		var mobiles = LoadMobiles(root, errors);
+		var items = LoadItems(root, errors);
+		var lootTables = LoadLootTables(root, errors);
 		var areas = LoadAreas(root, errors, out var rooms);
 		if (config is null
 			|| characterRules is null
 			|| progressionRules is null
 			|| skills is null
 			|| perks is null
-			|| mobiles is null)
+			|| mobiles is null
+			|| items is null
+			|| lootTables is null)
 		{
 			return null;
 		}
@@ -96,6 +110,8 @@ public static class GameDataLoader
 			Skills = skills,
 			Perks = perks,
 			Mobiles = mobiles,
+			Items = items,
+			LootTables = lootTables,
 			Areas = areas,
 			Rooms = rooms
 		};
@@ -281,6 +297,15 @@ public static class GameDataLoader
 		else
 		{
 			ValidateCombatRules(rules.Combat, errors);
+		}
+
+		if (rules.Inventory is null)
+		{
+			errors.Add($"{CharacterRulesFileName}: inventory must be an object when present.");
+		}
+		else if (rules.Inventory.Capacity < 1)
+		{
+			errors.Add($"{CharacterRulesFileName}: inventory.capacity must be positive (got {rules.Inventory.Capacity}).");
 		}
 	}
 
@@ -817,9 +842,243 @@ public static class GameDataLoader
 		{
 			for (var lootIndex = 0; lootIndex < mobile.Loot.Count; lootIndex++)
 			{
-				if (string.IsNullOrWhiteSpace(mobile.Loot[lootIndex]))
+				if (mobile.Loot[lootIndex] is null || string.IsNullOrWhiteSpace(mobile.Loot[lootIndex].Id))
 				{
 					errors.Add($"{location}: loot[{lootIndex}] cannot be blank.");
+				}
+			}
+		}
+	}
+
+	private static List<LoadedItem>? LoadItems(string root, List<string> errors)
+	{
+		var directory = Path.Combine(root, ItemsDirectoryRelativePath);
+		if (!Directory.Exists(directory))
+		{
+			return [];
+		}
+
+		var files = Directory
+			.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly)
+			.OrderBy(path => path, StringComparer.Ordinal)
+			.ToArray();
+		var itemIds = new HashSet<string>(StringComparer.Ordinal);
+		var loaded = new List<LoadedItem>();
+		foreach (var file in files)
+		{
+			var displayPath = ToDisplayPath(root, file);
+			var item = Deserialize<ItemDefinition>(file, displayPath, errors);
+			if (item is null)
+			{
+				continue;
+			}
+
+			ValidateItem(item, displayPath, itemIds, errors);
+			loaded.Add(new LoadedItem(item, displayPath));
+		}
+
+		return loaded;
+	}
+
+	private static void ValidateItem(
+		ItemDefinition item,
+		string displayPath,
+		HashSet<string> itemIds,
+		List<string> errors)
+	{
+		var location = string.IsNullOrWhiteSpace(item.Id)
+			? $"{displayPath}: item"
+			: $"{displayPath}: item '{item.Id}'";
+		if (string.IsNullOrWhiteSpace(item.Id))
+		{
+			errors.Add($"{location}: id is required and cannot be blank.");
+		}
+		else if (!IdPattern.IsMatch(item.Id))
+		{
+			errors.Add($"{location}: id must contain only lowercase letters, digits, and single hyphens (for example, 'wolf-pelt').");
+		}
+		else if (!itemIds.Add(item.Id))
+		{
+			errors.Add($"{location}: duplicate item id '{item.Id}'.");
+		}
+
+		if (string.IsNullOrWhiteSpace(item.Name))
+		{
+			errors.Add($"{location}: name is required and cannot be blank.");
+		}
+
+		if (string.IsNullOrWhiteSpace(item.Description))
+		{
+			errors.Add($"{location}: description is required and cannot be blank.");
+		}
+
+		if (item.Slot is { } slot && !Enum.IsDefined(slot))
+		{
+			errors.Add($"{location}: slot must be a supported equipment slot.");
+		}
+
+		if (item.Armor < 0)
+		{
+			errors.Add($"{location}: armor cannot be negative (got {item.Armor}).");
+		}
+
+		if (item.AttackPower < 0)
+		{
+			errors.Add($"{location}: attackPower cannot be negative (got {item.AttackPower}).");
+		}
+
+		if (item.Defense < 0)
+		{
+			errors.Add($"{location}: defense cannot be negative (got {item.Defense}).");
+		}
+
+		if (item.MaxHealth < 0)
+		{
+			errors.Add($"{location}: maxHealth cannot be negative (got {item.MaxHealth}).");
+		}
+
+		if (item.MaxMagicka < 0)
+		{
+			errors.Add($"{location}: maxMagicka cannot be negative (got {item.MaxMagicka}).");
+		}
+
+		if (item.MaxStamina < 0)
+		{
+			errors.Add($"{location}: maxStamina cannot be negative (got {item.MaxStamina}).");
+		}
+
+		if (item.CriticalChancePercent is < 0 or > 100)
+		{
+			errors.Add($"{location}: criticalChancePercent must be between 0 and 100 (got {item.CriticalChancePercent}).");
+		}
+
+		if (item.RequiredLevel < 1)
+		{
+			errors.Add($"{location}: requiredLevel must be positive (got {item.RequiredLevel}).");
+		}
+
+		if (item.RequiredSkillLevel < 0)
+		{
+			errors.Add($"{location}: requiredSkillLevel cannot be negative (got {item.RequiredSkillLevel}).");
+		}
+
+		if (item.RequiredSkill is null && item.RequiredSkillLevel > 0)
+		{
+			errors.Add($"{location}: requiredSkillLevel requires requiredSkill.");
+		}
+
+		if (item.Weight < 0)
+		{
+			errors.Add($"{location}: weight cannot be negative (got {item.Weight}).");
+		}
+
+		if (item.Value < 0)
+		{
+			errors.Add($"{location}: value cannot be negative (got {item.Value}).");
+		}
+
+		if (item.MaxStack < 1)
+		{
+			errors.Add($"{location}: maxStack must be positive (got {item.MaxStack}).");
+		}
+	}
+
+	private static List<LoadedLootTable>? LoadLootTables(string root, List<string> errors)
+	{
+		var directory = Path.Combine(root, LootTablesDirectoryRelativePath);
+		if (!Directory.Exists(directory))
+		{
+			return [];
+		}
+
+		var files = Directory
+			.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly)
+			.OrderBy(path => path, StringComparer.Ordinal)
+			.ToArray();
+		var tableIds = new HashSet<string>(StringComparer.Ordinal);
+		var loaded = new List<LoadedLootTable>();
+		foreach (var file in files)
+		{
+			var displayPath = ToDisplayPath(root, file);
+			var table = Deserialize<LootTableDefinition>(file, displayPath, errors);
+			if (table is null)
+			{
+				continue;
+			}
+
+			ValidateLootTable(table, displayPath, tableIds, errors);
+			loaded.Add(new LoadedLootTable(table, displayPath));
+		}
+
+		return loaded;
+	}
+
+	private static void ValidateLootTable(
+		LootTableDefinition table,
+		string displayPath,
+		HashSet<string> tableIds,
+		List<string> errors)
+	{
+		var location = string.IsNullOrWhiteSpace(table.Id)
+			? $"{displayPath}: loot table"
+			: $"{displayPath}: loot table '{table.Id}'";
+		if (string.IsNullOrWhiteSpace(table.Id))
+		{
+			errors.Add($"{location}: id is required and cannot be blank.");
+		}
+		else if (!IdPattern.IsMatch(table.Id))
+		{
+			errors.Add($"{location}: id must contain only lowercase letters, digits, and single hyphens (for example, 'wolf-pelt').");
+		}
+		else if (!tableIds.Add(table.Id))
+		{
+			errors.Add($"{location}: duplicate loot table id '{table.Id}'.");
+		}
+
+		if (table.GoldMin < 0)
+		{
+			errors.Add($"{location}: goldMin cannot be negative (got {table.GoldMin}).");
+		}
+
+		if (table.GoldMax < table.GoldMin)
+		{
+			errors.Add($"{location}: goldMax must be greater than or equal to goldMin (got {table.GoldMin}-{table.GoldMax}).");
+		}
+
+		if (table.Entries is null)
+		{
+			errors.Add($"{location}: entries must be an array.");
+		}
+		else
+		{
+			for (var index = 0; index < table.Entries.Count; index++)
+			{
+				var entry = table.Entries[index];
+				var entryLocation = $"{location}: entries[{index}]";
+				if (entry is null)
+				{
+					errors.Add($"{entryLocation}: entry cannot be null.");
+					continue;
+				}
+
+				if (entry.Item is null || string.IsNullOrWhiteSpace(entry.Item.Id))
+				{
+					errors.Add($"{entryLocation}: item is required and cannot be blank.");
+				}
+
+				if (entry.MinCount < 1)
+				{
+					errors.Add($"{entryLocation}: minCount must be positive (got {entry.MinCount}).");
+				}
+
+				if (entry.MaxCount < entry.MinCount)
+				{
+					errors.Add($"{entryLocation}: maxCount must be greater than or equal to minCount (got {entry.MinCount}-{entry.MaxCount}).");
+				}
+
+				if (entry.ChancePercent is < 0 or > 100)
+				{
+					errors.Add($"{entryLocation}: chancePercent must be between 0 and 100 (got {entry.ChancePercent}).");
 				}
 			}
 		}
@@ -1304,6 +1563,77 @@ public static class GameDataLoader
 			}
 		}
 
+		var itemsById = new Dictionary<string, ItemDefinition>(StringComparer.Ordinal);
+		foreach (var loadedItem in objects.Items)
+		{
+			var item = loadedItem.Item;
+			if (item.RequiredSkill is not null && !string.IsNullOrWhiteSpace(item.RequiredSkill.Id))
+			{
+				if (!skillsById.TryGetValue(item.RequiredSkill.Id, out var requiredSkill))
+				{
+					errors.Add($"{loadedItem.DisplayPath}: item '{item.Id}': requiredSkill '{item.RequiredSkill.Id}' references unknown skill.");
+				}
+				else
+				{
+					item.RequiredSkill = requiredSkill;
+				}
+			}
+
+			itemsById[item.Id] = item;
+		}
+
+		var lootTablesById = new Dictionary<string, LootTableDefinition>(StringComparer.Ordinal);
+		foreach (var loadedTable in objects.LootTables)
+		{
+			var table = loadedTable.Table;
+			if (table.Entries is not null)
+			{
+				foreach (var entry in table.Entries)
+				{
+					if (entry?.Item is null || string.IsNullOrWhiteSpace(entry.Item.Id))
+					{
+						continue;
+					}
+
+					if (!itemsById.TryGetValue(entry.Item.Id, out var item))
+					{
+						errors.Add($"{loadedTable.DisplayPath}: loot table '{table.Id}': entry item '{entry.Item.Id}' references unknown item.");
+					}
+					else
+					{
+						entry.Item = item;
+					}
+				}
+			}
+
+			lootTablesById[table.Id] = table;
+		}
+
+		foreach (var loadedMobile in objects.Mobiles)
+		{
+			var mobile = loadedMobile.Mobile;
+			if (mobile.Loot is not null)
+			{
+				for (var index = 0; index < mobile.Loot.Count; index++)
+				{
+					var tableRef = mobile.Loot[index];
+					if (tableRef is null || string.IsNullOrWhiteSpace(tableRef.Id))
+					{
+						continue;
+					}
+
+					if (!lootTablesById.TryGetValue(tableRef.Id, out var lootTable))
+					{
+						errors.Add($"{loadedMobile.DisplayPath}: mobile '{mobile.Id}': loot '{tableRef.Id}' references unknown loot table.");
+					}
+					else
+					{
+						mobile.Loot[index] = lootTable;
+					}
+				}
+			}
+		}
+
 		var mobilesById = new Dictionary<string, MobileDefinition>(StringComparer.Ordinal);
 		foreach (var loadedMobile in objects.Mobiles)
 		{
@@ -1464,6 +1794,10 @@ public static class GameDataLoader
 
 		public required List<LoadedMobile> Mobiles { get; init; }
 
+		public required List<LoadedItem> Items { get; init; }
+
+		public required List<LoadedLootTable> LootTables { get; init; }
+
 		public required SkillsData Skills { get; init; }
 
 		public required List<LoadedArea> Areas { get; init; }
@@ -1474,4 +1808,8 @@ public static class GameDataLoader
 	private sealed record LoadedArea(Area Area, string DisplayPath);
 
 	private sealed record LoadedMobile(MobileDefinition Mobile, string DisplayPath);
+
+	private sealed record LoadedItem(ItemDefinition Item, string DisplayPath);
+
+	private sealed record LoadedLootTable(LootTableDefinition Table, string DisplayPath);
 }

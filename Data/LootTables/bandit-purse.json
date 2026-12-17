@@ -1,0 +1,6 @@
+{
+	"id": "bandit-purse",
+	"goldMin": 10,
+	"goldMax": 25,
+	"entries": []
+}

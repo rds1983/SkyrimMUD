@@ -20,8 +20,7 @@ public sealed class Player : Creature
 	{
 		get
 		{
-			var modifiers = PerkEffectCalculator.CalculateModifiers(this);
-			var stats = CharacterStatsCalculator.Derive(GameContext.GameData.CharacterRules, AttributePoints, modifiers);
+			var stats = CharacterStatsCalculator.Derive(GameContext.GameData.CharacterRules, this);
 			return stats.MaxHealth;
 		}
 	}
@@ -128,6 +127,45 @@ public sealed class Player : Creature
 		if (CurrentRoom is null || CurrentRoom.Id <= 0)
 		{
 			throw new GameActionException($"Character '{Name}' has an invalid current room id.");
+		}
+
+		if (Gold < 0)
+		{
+			throw new GameActionException($"Character '{Name}' has negative gold.");
+		}
+
+		if (Inventory is null)
+		{
+			throw new GameActionException($"Character '{Name}' has an invalid inventory.");
+		}
+
+		try
+		{
+			Inventory.Validate();
+		}
+		catch (GameActionException exception)
+		{
+			throw new GameActionException($"Character '{Name}' has an invalid inventory: {exception.Message}");
+		}
+
+		if (Equipment is null)
+		{
+			throw new GameActionException($"Character '{Name}' has invalid equipment.");
+		}
+
+		var equippedSlots = new HashSet<EquipmentSlot>();
+		foreach (var equipped in Equipment)
+		{
+			if (equipped is null
+				|| !Enum.IsDefined(equipped.Slot)
+				|| equipped.Item is null
+				|| string.IsNullOrWhiteSpace(equipped.Item.Id)
+				|| !equipped.Item.IsEquippable
+				|| equipped.Slot != equipped.Item.Slot
+				|| !equippedSlots.Add(equipped.Slot))
+			{
+				throw new GameActionException($"Character '{Name}' has invalid equipment.");
+			}
 		}
 	}
 }

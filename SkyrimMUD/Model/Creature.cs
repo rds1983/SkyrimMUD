@@ -9,6 +9,12 @@ public abstract class Creature
 
 	public virtual string Name { get; set; } = string.Empty;
 
+	public int Gold { get; set; }
+
+	public Inventory Inventory { get; set; } = new();
+
+	public List<EquippedItem> Equipment { get; set; } = [];
+
 	[JsonConverter(typeof(RoomRefConverter))]
 	[JsonPropertyName("currentRoomId")]
 	public Room? CurrentRoom { get; set; }

@@ -33,6 +33,11 @@ New characters begin at Ravenshold Gate. North is the Market Square, with the Wo
 | `w`, `e`, `n`, `s`, `u`, `d` | Short aliases for the six directions. |
 | `say <message>` | Talk to other characters in the same room. |
 | `attack <target>` or `kill <target>` | Attack a creature in the room. Attacks have a cooldown and cost stamina. |
+| `get <item> [count]` or `take <item> [count]` | Pick up an item from the room floor. Without a count, picks up as much of that item as fits. |
+| `drop <item> [count]` | Drop an item from your inventory onto the room floor. Defaults to one. |
+| `equip <item>` or `wear <item>`, `wield <item>` | Equip an equippable item in its slot if level and skill requirements are met. |
+| `unequip <slot>` | Return an equipped item to your inventory. |
+| `inventory` or `inv`, `i` | View your carried items, equipped items, and gold. |
 | `stats` or `score` | View your level, XP, current/maximum resources, derived stats, resistances, and available points. |
 | `skills` or `skill` | View skill levels and the XP cost for the next raise. |
 | `perks` or `perk` | View perk ranks and next-rank requirements. |
@@ -53,7 +58,7 @@ While you are in the world, the server shows a prompt after room views, command 
 
 ## Progress and Saving
 
-Character progress, including the current room, is saved when you quit to the main menu, disconnect, are replaced by a reconnect, time out from inactivity, and when the server shuts down. Logging in again resumes in the saved room. From the main menu, `q` logs out to the welcome menu, and `q` at the welcome menu closes the connection.
+Character progress, including the current room, inventory, equipment, and gold, is saved when you quit to the main menu, disconnect, are replaced by a reconnect, time out from inactivity, and when the server shuts down. Logging in again resumes in the saved room. From the main menu, `q` logs out to the welcome menu, and `q` at the welcome menu closes the connection.
 
 By default an inactive connection is disconnected after 5 minutes without input, saving your character. Overly long input lines and messages sent too quickly may be rejected; wait briefly and try again.
 
@@ -61,7 +66,7 @@ While you are in the world, health, magicka, and stamina regenerate slowly accor
 
 Hostile creatures occupy some rooms. They notice you within their aggro range, pursue you while you remain near their home, and attack at set intervals. You and everyone else in the room see these attacks, including the damage dealt, and see creatures leave and arrive in nearby rooms as they move. If you flee beyond their leash range or leave them without a reachable target, they return to their home room and recover their strength.
 
-Combat is dangerous. Attacks can miss or land as critical hits, armor reduces damage, and player attacks consume stamina; attacking while exhausted weakens your strike. Killing a hostile creature grants experience. If your health reaches zero, you fall and awaken at the starting room after a short recovery with your resources restored.
+Combat is dangerous. Attacks can miss or land as critical hits, armor reduces damage, and player attacks consume stamina; attacking while exhausted weakens your strike. Killing a hostile creature grants experience, awards any gold from its loot tables, and drops its loot on the room floor for you to pick up. Equipped weapons and armor improve your attack power, critical chance, armor, defense, and maximum resources; item slots, level, and skill requirements must be met to equip them. If your health reaches zero, you fall and awaken at the starting room after a short recovery with your resources restored.
 
 ## Example Session
 

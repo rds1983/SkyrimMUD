@@ -77,7 +77,7 @@ Rules:
   Build an early playable town area and at least one connected hunting area where mobiles spawn and can be fought, using the new mobile, combat, and progression systems with Requiem-inspired static danger and resource scarcity. Include basic town landmarks and services that later shop, guild, and quest tasks expand, and connect the areas to the starting world so a new character can reach town, fight mobiles, gain XP, and return.
   Done when a new character can reach the town, travel to the hunting ground, defeat at least one mobile, gain XP, and return, with tests for the playable loop and world-data validation.
 
-- [ ] **T015 — Inventory, equipment, loot, and currency.**
+- [x] **T015 — Inventory, equipment, loot, and currency.**
   Add JSON item definitions, inventories, pickup/drop, equip/unequip with slot and requirement validation, Requiem-inspired equipment stats and loot values, loot tables consuming the mobile loot hooks handed off by combat, gold/currency, item stacking where applicable, and persistence.
   Done when tests cover inventory limits, equipment effects on stats, loot generation, stacking, and save/load round trips.
 

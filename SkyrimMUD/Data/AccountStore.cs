@@ -13,6 +13,7 @@ public sealed class AccountStore
 	private readonly CharacterRules _characterRules;
 	private readonly IReadOnlyDictionary<string, SkillDefinition> _skills;
 	private readonly IReadOnlyDictionary<string, PerkDefinition> _perks;
+	private readonly IReadOnlyDictionary<string, ItemDefinition> _items;
 	private readonly Dictionary<string, Account> _accounts = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, Player> _players = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, List<Player>> _playersByAccount = new(StringComparer.OrdinalIgnoreCase);
@@ -28,6 +29,7 @@ public sealed class AccountStore
 		_characterRules = data.CharacterRules;
 		_skills = data.Skills;
 		_perks = data.Perks;
+		_items = data.Items;
 		Load();
 	}
 
@@ -141,7 +143,8 @@ public sealed class AccountStore
 			Name = normalized,
 			CreatedAtUtc = DateTime.UtcNow,
 			CharacterLevel = _progressionRules.Leveling.StartingLevel,
-			Account = account
+			Account = account,
+			Inventory = new Inventory { Capacity = _characterRules.Inventory.Capacity }
 		};
 		player.MoveTo(_rooms[_startRoomId]);
 		RestoreResources(player);
@@ -249,6 +252,16 @@ public sealed class AccountStore
 					continue;
 				}
 
+				if (!ResolvePlayerItemReferences(player, playerPath, errors))
+				{
+					continue;
+				}
+
+				if (player.Inventory is not null)
+				{
+					player.Inventory.Capacity = _characterRules.Inventory.Capacity;
+				}
+
 				try
 				{
 					player.Validate();
@@ -297,8 +310,7 @@ public sealed class AccountStore
 
 	private void RestoreResources(Player player)
 	{
-		var modifiers = PerkEffectCalculator.CalculateModifiers(player);
-		var stats = CharacterStatsCalculator.Derive(_characterRules, player.AttributePoints, modifiers);
+		var stats = CharacterStatsCalculator.Derive(_characterRules, player);
 		player.Resources.RestoreAll(stats.MaxHealth, stats.MaxMagicka, stats.MaxStamina);
 	}
 
@@ -349,6 +361,77 @@ public sealed class AccountStore
 				}
 
 				entry.Perk = perk;
+			}
+		}
+
+		return valid;
+	}
+
+	private bool ResolvePlayerItemReferences(
+		Player player,
+		string displayPath,
+		List<string> errors)
+	{
+		var valid = true;
+		if (player.Inventory is null)
+		{
+			errors.Add($"{displayPath}: inventory is invalid.");
+			valid = false;
+		}
+		else if (player.Inventory.Items is null)
+		{
+			errors.Add($"{displayPath}: inventory items are invalid.");
+			valid = false;
+		}
+		else
+		{
+			foreach (var stack in player.Inventory.Items)
+			{
+				if (stack is null || stack.Item is null || string.IsNullOrWhiteSpace(stack.Item.Id))
+				{
+					errors.Add($"{displayPath}: inventory contains an invalid item stack.");
+					valid = false;
+					continue;
+				}
+
+				if (!_items.TryGetValue(stack.Item.Id, out var item))
+				{
+					errors.Add($"{displayPath}: unknown item '{stack.Item.Id}'.");
+					valid = false;
+					continue;
+				}
+
+				stack.Item = item;
+			}
+		}
+
+		if (player.Equipment is null)
+		{
+			errors.Add($"{displayPath}: equipment is invalid.");
+			valid = false;
+		}
+		else
+		{
+			foreach (var equipped in player.Equipment)
+			{
+				if (equipped is null
+					|| !Enum.IsDefined(equipped.Slot)
+					|| equipped.Item is null
+					|| string.IsNullOrWhiteSpace(equipped.Item.Id))
+				{
+					errors.Add($"{displayPath}: equipment contains an invalid entry.");
+					valid = false;
+					continue;
+				}
+
+				if (!_items.TryGetValue(equipped.Item.Id, out var item))
+				{
+					errors.Add($"{displayPath}: unknown equipped item '{equipped.Item.Id}'.");
+					valid = false;
+					continue;
+				}
+
+				equipped.Item = item;
 			}
 		}
 

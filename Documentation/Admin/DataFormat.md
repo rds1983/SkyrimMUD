@@ -15,6 +15,13 @@ Data/
 	Mobiles/
 		hungry-wolf.json
 		road-bandit.json
+	Items/
+		wolf-pelt.json
+		bandit-blade.json
+	LootTables/
+		wolf-pelt.json
+		bandit-blade.json
+		bandit-purse.json
 	world/
 		areas/
 			starter-town.json
@@ -28,7 +35,9 @@ Data/
 - `progression-rules.json` contains skill cost scaling and character leveling thresholds.
 - `skills.json` contains skill groups and skill definitions.
 - `perks.json` contains perk definitions, ranks, prerequisites, costs, and effects.
-- `Mobiles/` is optional and contains one JSON file per hostile mobile template, including its static Requiem-inspired stats, skills, loot hooks, AI ranges, and respawn timer.
+- `Mobiles/` is optional and contains one JSON file per hostile mobile template, including its static Requiem-inspired stats, skills, loot table references, AI ranges, and respawn timer.
+- `Items/` is optional and contains one JSON file per item definition, including equipment slots, Requiem-inspired stats, requirements, weight, value, and stack limits.
+- `LootTables/` is optional and contains one JSON file per loot table consumed by mobile loot hooks.
 - `world/areas/` contains one area per top-level `.json` file. At least one area file is required.
 
 ## Serializer Conventions
@@ -128,21 +137,25 @@ If `config.local.json` exists in the data directory, it is loaded on top of `con
 		"maximumArmorMitigationPercent": 80,
 		"criticalDamageMultiplier": 2,
 		"playerRecoverySeconds": 5
+	},
+	"inventory": {
+		"capacity": 20
 	}
 }
 ```
 
 Rules:
 
-- Every field except `combat` is required. `combat` is optional; omitted fields use the defaults shown.
+- Every field except `combat` and `inventory` is required. Omitted combat or inventory fields use the defaults shown.
 - `attributes.baseHealth`, `baseMagicka`, and `baseStamina` must be positive integers; `healthPerPoint`, `magickaPerPoint`, and `staminaPerPoint` must be positive integers added per allocated attribute point.
 - `regeneration.*PercentPerMinute` must be non-negative. A value of `0` disables natural regeneration for that resource; Requiem-style settings keep health regeneration at zero.
 - `offense.baseAttackPower` must be non-negative; `offense.baseCriticalChancePercent` must be between `0` and `100`.
 - `defense.baseArmor` and `defense.baseDefense` must be non-negative.
 - Resistance base percentages must be between `-100` and `100` (negative values represent weakness); `resistances.maximumPercent` must be between `0` and `100` and caps derived resistances.
-- Derived maximum resources add `attributePoints * perPoint` plus modifiers to the base value and clamp to at least `1`. Regeneration and derived offense/defense values clamp to non-negative; critical chance clamps to `0-100`; resistances cap at `maximumPercent` while weaknesses may be negative.
+- `inventory.capacity` is optional, defaults to `20`, and must be positive. It is the maximum number of item stacks a character can carry; each item's `maxStack` limits how many of that item fit in one stack.
+- Derived maximum resources add `attributePoints * perPoint` plus perk and equipment modifiers to the base value and clamp to at least `1`. Regeneration and derived offense/defense values clamp to non-negative; critical chance clamps to `0-100`; resistances cap at `maximumPercent` while weaknesses may be negative.
 - Combat fields: `attackIntervalSeconds` must be positive; `staminaCostPerAttack` and `defensePenaltyPerPoint` cannot be negative; `lowStaminaDamageMultiplier` is between `0` and `1`; hit chances are percentages with `minimumHitChancePercent <= maximumHitChancePercent`; armor mitigation is a non-negative percentage per armor point capped by `maximumArmorMitigationPercent` (0-100); `criticalDamageMultiplier` is at least `1`; `playerRecoverySeconds` must be positive.
-- Current health, magicka, and stamina are runtime values initialized to their derived maxima when a character is created or loaded. The world tick applies regeneration once per second: each resource recovers `max * percentPerMinute / 100 / 60` per second, accumulating fractional points until a whole point is gained, including active perk modifiers. Values are capped at their derived maxima. Runtime resources are not stored in `player.json`.
+- Current health, magicka, and stamina are runtime values initialized to their derived maxima when a character is created or loaded. The world tick applies regeneration once per second: each resource recovers `max * percentPerMinute / 100 / 60` per second, accumulating fractional points until a whole point is gained, including active perk and equipment modifiers. Values are capped at their derived maxima. Runtime resources are not stored in `player.json`.
 
 ## Skills: `skills.json`
 
@@ -290,9 +303,59 @@ Rules:
 - `criticalChancePercent` is optional, defaults to `5`, and must be between `0` and `100`. `experienceReward` is optional, defaults to `0`, and cannot be negative; it is granted to a player who kills the mobile.
 - `aggroRange` cannot be negative and is measured in room transitions from the mobile's current room (`0` means only a player in the same room triggers aggro). `leashRange` must be at least `aggroRange` and is measured in room transitions from the mobile's home spawn room.
 - `skills` is optional and lists `{ "skill", "level" }` entries. Skill IDs reference `skills.json` and resolve during the second loading phase; unknown skills, duplicate skills on one mobile, blank IDs, and negative levels are errors. Levels are non-negative integers.
-- `loot` is optional and lists non-blank loot hook identifiers. Loot tables consume these hooks; blank entries are errors.
+- `loot` is optional and lists loot table IDs declared under `LootTables/`. Table references resolve during the second loading phase; blank IDs and unknown tables are errors. Each table is rolled when the mobile dies.
 - Mobs spawn in every declared room slot at server startup. On each one-second AI tick, an idle mob picks the nearest living online player within `aggroRange`; an aggroed mob pursues along the shortest exit path while staying within `leashRange` of its home room, attacks once per `attackIntervalSeconds` for random damage between `minDamage` and `maxDamage` (inclusive), and stops attacking if the target dies. A mob resets to its home room with full health and clears its target when the target leaves its leash, goes offline, or has no route.
 - When a mobile is removed, its room slot becomes empty. Empty slots in an area are refilled together when that area's `repopPeriodSeconds` elapses; living mobiles in the area are left untouched.
+
+## Items: `Items/*.json`
+
+Each file in `Items/` defines one item as a top-level JSON object:
+
+```json
+{
+	"id": "bandit-blade",
+	"name": "bandit blade",
+	"description": "A notched iron blade with a leather-wrapped grip.",
+	"slot": "weapon",
+	"attackPower": 5,
+	"requiredLevel": 1,
+	"requiredSkill": "one-handed",
+	"requiredSkillLevel": 0,
+	"weight": 3,
+	"value": 30
+}
+```
+
+Rules:
+
+- The directory is optional; when absent or empty the game loads with no item definitions. Files are loaded in relative-path order, and each file must contain exactly one item object.
+- Item IDs are unique lowercase slugs matching `[a-z0-9]+(?:-[a-z0-9]+)*`. Names and descriptions are required and cannot be blank.
+- `slot` is optional. When present it must be one of `weapon`, `offhand`, `head`, `chest`, `hands`, `feet`, `ring`, or `amulet`; the item can then be equipped in that slot. Items without a slot cannot be equipped.
+- `armor`, `attackPower`, `defense`, `maxHealth`, `maxMagicka`, `maxStamina`, `weight`, and `value` are optional non-negative integers defaulting to `0`. `criticalChancePercent` is optional, defaults to `0`, and must be between `0` and `100`.
+- `requiredLevel` is optional, defaults to `1`, and must be positive. `requiredSkill` is an optional skill ID resolved during the second loading phase; `requiredSkillLevel` is a non-negative integer defaulting to `0` and requires `requiredSkill` when greater than zero.
+- `maxStack` is optional, defaults to `1`, and must be positive. Items with the same ID stack up to `maxStack` per stack; additional stacks consume additional inventory capacity.
+- Equipping an item requires the item's slot to be empty, the character level to meet `requiredLevel`, and the matching skill level (or the progression starting level when the skill is unlearned) to meet `requiredSkillLevel`. Equipped items add their armor, attack power, defense, maximum resources, and critical chance to derived character stats.
+
+## Loot Tables: `LootTables/*.json`
+
+Each file in `LootTables/` defines one loot table as a top-level JSON object:
+
+```json
+{
+	"id": "bandit-purse",
+	"goldMin": 10,
+	"goldMax": 25,
+	"entries": []
+}
+```
+
+Rules:
+
+- The directory is optional; when absent or empty the game loads with no loot tables. Files are loaded in relative-path order, and each file must contain exactly one table object.
+- Table IDs are unique lowercase slugs matching `[a-z0-9]+(?:-[a-z0-9]+)*` and are referenced by mobile `loot` hooks.
+- `goldMin` and `goldMax` are optional non-negative integers defaulting to `0`; `goldMax` must be at least `goldMin`. The awarded amount is rolled uniformly between them.
+- `entries` is optional and defaults to an empty array. Each entry has an `item` ID resolved during the second loading phase, optional `minCount` and `maxCount` defaulting to `1`, and optional `chancePercent` defaulting to `100` (range `0-100`).
+- `minCount` must be positive and `maxCount` at least `minCount`. When a mobile dies, each table rolls every entry independently by chance and count. Generated items drop on the ground in the mobile's current room; rolled gold is added directly to the player killer's purse. Ground items are runtime state and are cleared when the server restarts.
 
 ## Areas: `world/areas/*.json`
 
@@ -362,18 +425,18 @@ Accounts/
 
 - Directory names are trimmed and lowercased; `<bucket>` is the first character of the normalized account name.
 - `account.json` contains `name`, `passwordHash`, `createdAtUtc`, and `lastLoginAtUtc`. Passwords are stored only as salted PBKDF2-SHA256 hashes (`pbkdf2-sha256$<iterations>$<salt>$<hash>`).
-- `player.json` contains `name`, `currentRoomId` (a room reference resolved to the canonical room object during account loading), `createdAtUtc`, `lastLoginAtUtc`, `attributePoints` (`health`, `magicka`, and `stamina` allocated point counts), `experience`, `characterLevel`, `levelProgress`, `availableAttributePoints`, `availablePerkPoints`, `skills` (skill id mapped to `{ "level": n }`), and `perks` (perk id mapped to `{ "rank": n }`). Skill and perk entries resolve to the loaded definitions during account loading; unknown ids are load errors. Omitted fields default to zero, character level `1`, and empty skill/perk maps. The owning account is defined by the directory, not repeated in the file.
+- `player.json` contains `name`, `currentRoomId` (a room reference resolved to the canonical room object during account loading), `createdAtUtc`, `lastLoginAtUtc`, `gold`, `inventory` (`items`, each `{ "item": "<item-id>", "count": n }`), `equipment` (entries `{ "slot": "<slot>", "item": "<item-id>" }`), `attributePoints` (`health`, `magicka`, and `stamina` allocated point counts), `experience`, `characterLevel`, `levelProgress`, `availableAttributePoints`, `availablePerkPoints`, `skills` (skill id mapped to `{ "level": n }`), and `perks` (perk id mapped to `{ "rank": n }`). Item, skill, and perk entries resolve to the loaded definitions during account loading; unknown IDs, mismatched equipment slots, and duplicate equipped slots are load errors. Omitted fields default to zero, character level `1`, empty inventory/equipment, and empty skill/perk maps. Inventory capacity comes from the loaded `character-rules.json`, not `player.json`. The owning account is defined by the directory, not repeated in the file.
 - `logs/yyyy-MM-dd.txt` is the character's daily in-game transcript. Entries are timestamped (`HH:mm:ss`), input lines are prefixed with `> `, and rich-text markup and ANSI codes are removed. Logs are written only while the character is in the world.
 - Account names are 2-20 ASCII letters or digits and must start with a letter. Character names are 2-20 ASCII letters or digits. Names are unique case-insensitively. Passwords are 4-128 characters.
-- Account and character files are optional at startup: a missing `Accounts` directory means no accounts exist yet. Malformed JSON, duplicate names, invalid password hashes, negative attribute points, invalid progression state, and character files whose `currentRoomId` does not exist are reported as file-scoped load errors.
-- Character state, including the current room and progression state, is saved on quit to the main menu, logout, disconnect, reconnect takeover, and server shutdown.
+- Account and character files are optional at startup: a missing `Accounts` directory means no accounts exist yet. Malformed JSON, duplicate names, invalid password hashes, negative attribute points or gold, invalid progression/inventory/equipment state, unknown item IDs, and character files whose `currentRoomId` does not exist are reported as file-scoped load errors.
+- Character state, including the current room, progression, inventory, equipment, and gold, is saved on quit to the main menu, logout, disconnect, reconnect takeover, and server shutdown.
 
 ## Loading Phases
 
 `SkyrimMUD/Data/GameDataLoader.cs` loads data in two phases.
 
-1. **Object loading.** It deserializes `config.json` (with `config.local.json` overlaid when present), `character-rules.json`, `progression-rules.json`, `skills.json`, `perks.json`, every `Mobiles/*.json` file when present, and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID. Structural validation checks config fields, character rules, progression rules, skill groups and definitions, perk definitions and effects, mobile definitions, area IDs and room ID ranges, room IDs, names, descriptions, mobile spawn entries, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
-2. **Reference resolution.** The starting room, every room exit, every skill's skill group, every perk's skill, every perk prerequisite, every mobile's skills, and every room mobile spawn are resolved to the canonical objects loaded in phase 1. Unknown start room IDs, unknown exit targets, non-positive exit destinations, self-exits, exits to rooms outside the loaded world, unknown skill groups, unknown perk skills, broken perk prerequisite references, unknown mobile skill references, and unknown mobile spawn references are reported as errors. Loading fails if any reference cannot be resolved.
+1. **Object loading.** It deserializes `config.json` (with `config.local.json` overlaid when present), `character-rules.json`, `progression-rules.json`, `skills.json`, `perks.json`, every `Mobiles/*.json` file when present, every `Items/*.json` file when present, every `LootTables/*.json` file when present, and every `world/areas/*.json` file. `startRoomId` and exit targets are represented by room-reference stubs holding only the numeric room ID; item, skill, loot table, and mobile references use ID stubs in the same way. Structural validation checks config fields, character rules, progression rules, skill groups and definitions, perk definitions and effects, mobile definitions, item definitions, loot table definitions, area IDs and room ID ranges, room IDs, names, descriptions, mobile spawn entries, duplicate definitions, and overlapping ranges. Loading stops before reference resolution if this phase reports errors.
+2. **Reference resolution.** The starting room, every room exit, every skill's skill group, every perk's skill, every perk prerequisite, every mobile's skills and loot tables, every item's required skill, every loot entry's item, and every room mobile spawn are resolved to the canonical objects loaded in phase 1. Unknown start room IDs, unknown exit targets, non-positive exit destinations, self-exits, exits to rooms outside the loaded world, unknown skill groups, unknown perk skills, broken perk prerequisite references, unknown mobile skill/loot-table references, unknown item skill references, unknown loot entry item references, and unknown mobile spawn references are reported as errors. Loading fails if any reference cannot be resolved.
 
 `GameDataLoadException` exposes each collected error through `Errors` and includes them in the exception message.
 

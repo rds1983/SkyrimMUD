@@ -3,6 +3,16 @@ namespace SkyrimMUD.Gameplay;
 
 public static class CharacterStatsCalculator
 {
+	public static CharacterStats Derive(CharacterRules rules, Player player)
+	{
+		ArgumentNullException.ThrowIfNull(rules);
+		ArgumentNullException.ThrowIfNull(player);
+
+		var modifiers = PerkEffectCalculator.CalculateModifiers(player);
+		EquipmentEffectCalculator.AddModifiers(modifiers, player.Equipment);
+		return Derive(rules, player.AttributePoints, modifiers);
+	}
+
 	public static CharacterStats Derive(
 		CharacterRules rules,
 		CharacterAttributePoints attributePoints,

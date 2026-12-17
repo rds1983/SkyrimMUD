@@ -127,8 +127,7 @@ internal sealed class ClientSession
 		TerminatePrompt();
 		Connection.SendLine(string.Empty);
 		var data = GameContext.GameData;
-		var modifiers = PerkEffectCalculator.CalculateModifiers(Player);
-		var stats = CharacterStatsCalculator.Derive(data.CharacterRules, Player.AttributePoints, modifiers);
+		var stats = CharacterStatsCalculator.Derive(data.CharacterRules, Player);
 		Player.Resources.ClampToMaximum(stats);
 		Connection.Send(PromptRenderer.Render(
 			Player.Resources.Health,

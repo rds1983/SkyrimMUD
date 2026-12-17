@@ -20,7 +20,8 @@ internal sealed class ProgressionCommandContext : IDisposable
 		Player = new Player
 		{
 			Name = "Hero",
-			CharacterLevel = Data.ProgressionRules.Leveling.StartingLevel
+			CharacterLevel = Data.ProgressionRules.Leveling.StartingLevel,
+			Inventory = new Inventory { Capacity = Data.CharacterRules.Inventory.Capacity }
 		};
 		Player.MoveTo(Data.Config.StartRoom);
 		Session.Player = Player;
