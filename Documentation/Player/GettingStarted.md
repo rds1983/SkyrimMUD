@@ -28,6 +28,7 @@ If the server administrator configured a default player, your first connection m
 | `west`, `east`, `north`, `south`, `up`, `down` | Move through that exit if it exists. |
 | `w`, `e`, `n`, `s`, `u`, `d` | Short aliases for the six directions. |
 | `say <message>` | Talk to other characters in the same room. |
+| `attack <target>` or `kill <target>` | Attack a creature in the room. Attacks have a cooldown and cost stamina. |
 | `stats` or `score` | View your level, XP, current/maximum resources, derived stats, resistances, and available points. |
 | `skills` or `skill` | View skill levels and the XP cost for the next raise. |
 | `perks` or `perk` | View perk ranks and next-rank requirements. |
@@ -55,6 +56,8 @@ By default an inactive connection is disconnected after 5 minutes without input,
 While you are in the world, health, magicka, and stamina regenerate slowly according to the server's per-minute rates, capped at their derived maxima. Requiem-style settings may disable health regeneration entirely.
 
 Hostile creatures occupy some rooms. They notice you within their aggro range, pursue you while you remain near their home, and attack at set intervals. You and everyone else in the room see these attacks, including the damage dealt, and see creatures leave and arrive in nearby rooms as they move. If you flee beyond their leash range or leave them without a reachable target, they return to their home room and recover their strength.
+
+Combat is dangerous. Attacks can miss or land as critical hits, armor reduces damage, and player attacks consume stamina; attacking while exhausted weakens your strike. Killing a hostile creature grants experience. If your health reaches zero, you fall and awaken at the starting room after a short recovery with your resources restored.
 
 ## Example Session
 

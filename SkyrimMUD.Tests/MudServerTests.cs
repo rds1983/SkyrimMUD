@@ -527,6 +527,68 @@ public class MudServerTests
 		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
 	}
 
+	[Fact]
+	public async Task Server_attack_kills_mobile_and_awards_xp()
+	{
+		await using var fixture = await MudServerFixture.StartAsync(dataDirectory =>
+		{
+			dataDirectory.Write("Mobiles/test-wolf.json", """
+				{
+					"id": "test-wolf",
+					"name": "test wolf",
+					"description": "A lean wolf with grey fur.",
+					"level": 1,
+					"maxHealth": 5,
+					"armor": 0,
+					"defense": 0,
+					"minDamage": 5,
+					"maxDamage": 5,
+					"attackIntervalSeconds": 3,
+					"aggroRange": 0,
+					"leashRange": 2,
+					"criticalChancePercent": 5,
+					"experienceReward": 77,
+					"skills": [ { "skill": "one-handed", "level": 5 } ],
+					"loot": [ "wolf-pelt" ]
+				}
+				""");
+			dataDirectory.Write("world/areas/test-area.json", """
+				{
+					"id": "test-area",
+					"name": "Test Area",
+					"roomIdRange": { "min": 1, "max": 100 },
+					"repopPeriodSeconds": 600,
+					"rooms": [
+						{ "id": 1, "name": "Hub", "description": "A hub.", "exits": { "west": 2 } },
+						{ "id": 2, "name": "Den", "description": "A den.", "exits": { "east": 1 }, "mobileSpawns": [ "test-wolf" ] }
+					]
+				}
+				""");
+			ConfigureDefaultPlayer(dataDirectory);
+		});
+
+		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Hero")
+			&& snapshot.Mobiles.Any(mobile => mobile.DefinitionId == "test-wolf" && mobile.CurrentRoomId == 2));
+		await fixture.ExecuteAsync(client, "west");
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(session => session.Name == "Hero" && session.CurrentRoomId == 2));
+
+		await fixture.ExecuteAsync(client, "attack wolf");
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Mobiles.All(mobile => mobile.DefinitionId != "test-wolf"));
+
+		var player = GameContext.Accounts.FindPlayer("Hero")
+			?? throw new InvalidOperationException("Default player was not created.");
+		Assert.Equal(77, player.Experience);
+		Assert.Empty(GameContext.Mobiles.Instances);
+		Assert.True(player.IsAlive);
+
+		await client.SendLinesAsync("quit", "q", "q");
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+	}
+
 	private static void ConfigureDefaultPlayer(
 		TempDataDirectory dataDirectory,
 		int maxConnections = 100,
@@ -631,7 +693,8 @@ public class MudServerTests
 
 		public static async Task<MudServerFixture> StartAsync(
 			Action<TempDataDirectory>? configure = null,
-			TimeProvider? timeProvider = null)
+			TimeProvider? timeProvider = null,
+			Random? random = null)
 		{
 			GameContext.Reset();
 			var dataDirectory = new TempDataDirectory();
@@ -642,7 +705,7 @@ public class MudServerTests
 			GameContext.Accounts = new AccountStore(data);
 			var logTarget = new TestLogTarget();
 			var logger = logTarget.CreateLogger();
-			var server = new MudServer(IPAddress.Loopback, 0, logger, timeProvider);
+			var server = new MudServer(IPAddress.Loopback, 0, logger, timeProvider, random ?? new TestRandom());
 			var cancellation = new CancellationTokenSource();
 			var runTask = Task.Run(() => server.Run(cancellation.Token));
 			var fixture = new MudServerFixture(dataDirectory, logTarget, server, cancellation, runTask);

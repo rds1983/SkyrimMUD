@@ -38,7 +38,12 @@ public sealed class MudServer
 	private long _rejectedInputs;
 	private bool _started;
 
-	public MudServer(IPAddress address, int port, ILogger logger, TimeProvider? timeProvider = null)
+	public MudServer(
+		IPAddress address,
+		int port,
+		ILogger logger,
+		TimeProvider? timeProvider = null,
+		Random? random = null)
 	{
 		ArgumentNullException.ThrowIfNull(address);
 		ArgumentOutOfRangeException.ThrowIfNegative(port);
@@ -48,6 +53,7 @@ public sealed class MudServer
 		_port = port;
 		_logger = logger;
 		_timeProvider = timeProvider ?? TimeProvider.System;
+		GameContext.Combat = new CombatEngine(Data.CharacterRules, Data.ProgressionRules, random);
 		var activities = new ActivityScheduler(
 			_timeProvider,
 			exception => _logger.Error(exception, "Scheduled world activity failed."));
@@ -56,6 +62,7 @@ public sealed class MudServer
 		GameContext.Mobiles = mobiles;
 		mobiles.SpawnAll();
 		activities.AddActivity(new RegenActivity(Data.CharacterRules));
+		activities.AddActivity(new RecoveryActivity(Data.CharacterRules, Data.Config.StartRoom));
 		activities.AddActivity(new MobileAiActivity(mobiles));
 		activities.AddActivity(new RespawnActivity(mobiles));
 		GameContext.Server = this;
@@ -419,6 +426,7 @@ public sealed class MudServer
 		{
 			new LookCommand(),
 			new MoveCommand(),
+			new AttackCommand(),
 			new SayCommand(),
 			new ColorCommand(),
 			new StatsCommand(),

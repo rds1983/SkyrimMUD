@@ -35,6 +35,8 @@ public class MobileDataLoaderTests
 		Assert.Equal(3, mobile.AttackIntervalSeconds);
 		Assert.Equal(0, mobile.AggroRange);
 		Assert.Equal(2, mobile.LeashRange);
+		Assert.Equal(5d, mobile.CriticalChancePercent);
+		Assert.Equal(40, mobile.ExperienceReward);
 		Assert.Equal("wolf-pelt", Assert.Single(mobile.Loot));
 		var skill = Assert.Single(mobile.Skills);
 		Assert.Same(data.Skills["one-handed"], skill.Skill);
@@ -206,6 +208,38 @@ public class MobileDataLoaderTests
 
 		var error = Assert.Single(exception.Errors);
 		Assert.Equal("world/areas/test-area.json: area 'test-area': repopPeriodSeconds must be positive (got 0).", error);
+	}
+
+	[Fact]
+	public void Load_reports_invalid_mobile_combat_rewards()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		dataDirectory.Write("Mobiles/test-wolf.json", """
+			{
+				"id": "test-wolf",
+				"name": "test wolf",
+				"description": "A wolf.",
+				"level": 1,
+				"maxHealth": 10,
+				"armor": 0,
+				"defense": 0,
+				"minDamage": 1,
+				"maxDamage": 1,
+				"attackIntervalSeconds": 1,
+				"aggroRange": 0,
+				"leashRange": 0,
+				"criticalChancePercent": 101,
+				"experienceReward": -1,
+				"skills": [],
+				"loot": []
+			}
+			""");
+
+		var exception = Assert.Throws<GameDataLoadException>(() => GameDataLoader.Load(dataDirectory.Root));
+
+		Assert.Contains(exception.Errors, error => error.EndsWith("criticalChancePercent must be between 0 and 100 (got 101).", StringComparison.Ordinal));
+		Assert.Contains(exception.Errors, error => error.EndsWith("experienceReward cannot be negative (got -1).", StringComparison.Ordinal));
 	}
 
 	[Fact]

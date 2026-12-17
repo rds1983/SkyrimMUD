@@ -114,19 +114,33 @@ If `config.local.json` exists in the data directory, it is loaded on top of `con
 		"baseShockResistancePercent": 0,
 		"basePoisonResistancePercent": 0,
 		"maximumPercent": 85
+	},
+	"combat": {
+		"attackIntervalSeconds": 2,
+		"staminaCostPerAttack": 10,
+		"lowStaminaDamageMultiplier": 0.5,
+		"baseHitChancePercent": 75,
+		"defensePenaltyPerPoint": 2,
+		"minimumHitChancePercent": 5,
+		"maximumHitChancePercent": 95,
+		"armorMitigationPerPointPercent": 2,
+		"maximumArmorMitigationPercent": 80,
+		"criticalDamageMultiplier": 2,
+		"playerRecoverySeconds": 5
 	}
 }
 ```
 
 Rules:
 
-- Every field is required.
+- Every field except `combat` is required. `combat` is optional; omitted fields use the defaults shown.
 - `attributes.baseHealth`, `baseMagicka`, and `baseStamina` must be positive integers; `healthPerPoint`, `magickaPerPoint`, and `staminaPerPoint` must be positive integers added per allocated attribute point.
 - `regeneration.*PercentPerMinute` must be non-negative. A value of `0` disables natural regeneration for that resource; Requiem-style settings keep health regeneration at zero.
 - `offense.baseAttackPower` must be non-negative; `offense.baseCriticalChancePercent` must be between `0` and `100`.
 - `defense.baseArmor` and `defense.baseDefense` must be non-negative.
 - Resistance base percentages must be between `-100` and `100` (negative values represent weakness); `resistances.maximumPercent` must be between `0` and `100` and caps derived resistances.
 - Derived maximum resources add `attributePoints * perPoint` plus modifiers to the base value and clamp to at least `1`. Regeneration and derived offense/defense values clamp to non-negative; critical chance clamps to `0-100`; resistances cap at `maximumPercent` while weaknesses may be negative.
+- Combat fields: `attackIntervalSeconds` must be positive; `staminaCostPerAttack` and `defensePenaltyPerPoint` cannot be negative; `lowStaminaDamageMultiplier` is between `0` and `1`; hit chances are percentages with `minimumHitChancePercent <= maximumHitChancePercent`; armor mitigation is a non-negative percentage per armor point capped by `maximumArmorMitigationPercent` (0-100); `criticalDamageMultiplier` is at least `1`; `playerRecoverySeconds` must be positive.
 - Current health, magicka, and stamina are runtime values initialized to their derived maxima when a character is created or loaded. The world tick applies regeneration once per second: each resource recovers `max * percentPerMinute / 100 / 60` per second, accumulating fractional points until a whole point is gained, including active perk modifiers. Values are capped at their derived maxima. Runtime resources are not stored in `player.json`.
 
 ## Skills: `skills.json`
@@ -258,6 +272,8 @@ Each file in `Mobiles/` defines one mobile as a top-level JSON object:
 	"attackIntervalSeconds": 3,
 	"aggroRange": 0,
 	"leashRange": 2,
+	"criticalChancePercent": 5,
+	"experienceReward": 35,
 	"skills": [
 		{ "skill": "one-handed", "level": 15 }
 	],
@@ -270,6 +286,7 @@ Rules:
 - The directory is optional; when absent or empty the game loads with no mobile templates. Files are loaded in relative-path order, and each file must contain exactly one mobile object.
 - Mobile IDs are unique across all files and are lowercase slugs matching `[a-z0-9]+(?:-[a-z0-9]+)*`. Names and descriptions are required and cannot be blank. Use the mobile ID as the file name for readability, for example `Mobiles/hungry-wolf.json`.
 - `level`, `maxHealth`, and `attackIntervalSeconds` must be positive. `armor`, `defense`, and `minDamage` cannot be negative, and `maxDamage` must be at least `minDamage`. These values define static Requiem-inspired danger; mobiles never scale to the player's level.
+- `criticalChancePercent` is optional, defaults to `5`, and must be between `0` and `100`. `experienceReward` is optional, defaults to `0`, and cannot be negative; it is granted to a player who kills the mobile.
 - `aggroRange` cannot be negative and is measured in room transitions from the mobile's current room (`0` means only a player in the same room triggers aggro). `leashRange` must be at least `aggroRange` and is measured in room transitions from the mobile's home spawn room.
 - `skills` is optional and lists `{ "skill", "level" }` entries. Skill IDs reference `skills.json` and resolve during the second loading phase; unknown skills, duplicate skills on one mobile, blank IDs, and negative levels are errors. Levels are non-negative integers.
 - `loot` is optional and lists non-blank loot hook identifiers. Loot tables consume these hooks; blank entries are errors.

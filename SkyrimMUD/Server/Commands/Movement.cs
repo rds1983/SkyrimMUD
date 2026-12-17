@@ -11,6 +11,12 @@ internal static class Movement
 		var from = context.CurrentRoom;
 		var actor = context.Actor;
 
+		if (!actor.IsAlive)
+		{
+			context.WriteLine("[red]You are dead.[/red]");
+			return;
+		}
+
 		if (!from.Exits.TryGetValue(direction, out var destination))
 		{
 			context.WriteLine("[red]You cannot go " + outwardKey + " from here.[/red]");

@@ -51,6 +51,7 @@ Character names are 2-20 ASCII letters or digits and are unique across all accou
 | --- | --- | --- |
 | `look` | `l` | Shows the current room name, description, exits, and other characters and mobiles present. With a target argument, shows the matching creature's name, description, and condition instead. |
 | `west`, `east`, `north`, `south`, `up`, `down` | `w`, `e`, `n`, `s`, `u`, `d` | Moves through the named exit if present. |
+| `attack <target>` | `kill` | Attacks a creature in the room. Enforces the combat cooldown, stamina cost, hit roll, armor mitigation, and criticals. |
 | `say <message>` | | Sends a message to other characters in the same room. |
 | `stats` | `score` | Shows level, XP, level progress, available points, resources, regeneration, attack power, critical chance, armor, defense, allocated attribute points, and resistances (including active perk effects). |
 | `skills` | `skill` | Lists skills by group with current levels and the XP cost for the next increase. |
@@ -72,6 +73,14 @@ Command matching is case-insensitive. Exact aliases take priority. Otherwise a u
 - When multiple characters share a room, they appear in session order in room views and movement notifications; mobiles follow in spawn order.
 - Mobile movement is announced like player movement: players in the old room see the mobile leave in the travel direction, and players in the destination room see it arrive from the opposite direction. A reset announces movement direction when the home room is directly connected; otherwise the old room sees the mobile vanish and the destination sees it appear.
 - Mobile spawns are present at startup. Empty spawn slots are refilled together when their area's `repopPeriodSeconds` elapses; living mobiles remain. The world tick runs hostile AI: aggro within the template's `aggroRange`, pursuit within `leashRange`, attacks at the configured interval, and leash resets to the home spawn room. Aggro, attack, and leash-reset messages are sent to every player in the affected room, with second-person wording for the target and third-person wording for onlookers.
+
+## Combat and Recovery
+
+- Attacks against a living creature in the same room use the combat rules in `character-rules.json`. Hit chance starts from the base value and is reduced by the defender's defense; armor reduces damage by its configured percentage, capped by the maximum mitigation; critical hits multiply damage.
+- Player attacks cost stamina and share a cooldown from `combat.attackIntervalSeconds`. Attackers below the stamina cost spend what remains and deal reduced damage.
+- Killing a mobile removes its spawn instance, grants the killer's account character the template's XP reward, and hands off the template's loot hooks. Mobile attacks use the same damage, mitigation, critical, and death rules.
+- A player reaching zero health dies and cannot act. After `combat.playerRecoverySeconds`, the player recovers at the starting room with full health, magicka, and stamina.
+- Combat messages are sent to every player in the room, with second-person wording for the target and third-person wording for onlookers; player attack messages also report cooldown, misses, criticals, death, and XP gains.
 
 ## Status Prompt
 

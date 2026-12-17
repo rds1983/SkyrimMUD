@@ -41,7 +41,7 @@ public class MobileManagerTests : IDisposable
 		var player = CreatePlayer(data);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 
 		mobiles.SpawnAll();
 
@@ -87,7 +87,7 @@ public class MobileManagerTests : IDisposable
 		var player = CreatePlayer(data);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 
 		mobiles.SpawnAll();
 		Assert.Equal(2, mobiles.Instances.Count);
@@ -115,7 +115,7 @@ public class MobileManagerTests : IDisposable
 		player.MoveTo(data.Rooms[1]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -147,7 +147,7 @@ public class MobileManagerTests : IDisposable
 		player.MoveTo(data.Rooms[2]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -183,7 +183,7 @@ public class MobileManagerTests : IDisposable
 		player.MoveTo(data.Rooms[1]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -216,7 +216,7 @@ public class MobileManagerTests : IDisposable
 		player.MoveTo(data.Rooms[1]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -237,7 +237,7 @@ public class MobileManagerTests : IDisposable
 		var player = CreatePlayer(data);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 
@@ -270,7 +270,7 @@ public class MobileManagerTests : IDisposable
 		ally.MoveTo(data.Rooms[2]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -299,7 +299,7 @@ public class MobileManagerTests : IDisposable
 		var player = CreatePlayer(data);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		var candidates = new Creature[] { player, wolf };
@@ -326,7 +326,7 @@ public class MobileManagerTests : IDisposable
 		observer.MoveTo(data.Rooms[2]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, new Random(1));
+		var mobiles = new MobileManager(data, scheduler);
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -375,6 +375,7 @@ public class MobileManagerTests : IDisposable
 		dataDirectory.Write("world/areas/test-area.json", areaJson);
 		var data = GameDataLoader.Load(dataDirectory.Root);
 		GameContext.GameData = data;
+		GameContext.Combat = new CombatEngine(data.CharacterRules, data.ProgressionRules, new TestRandom());
 		return data;
 	}
 
@@ -395,7 +396,7 @@ public class MobileManagerTests : IDisposable
 		var store = new AccountStore(data);
 		var account = store.RegisterAccount(accountName, "secret1");
 		var player = store.CreatePlayer(account, characterName);
-		GameContext.RegisterCreature(player);
+		GameContext.RegisterPlayer(player);
 		return player;
 	}
 }

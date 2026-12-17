@@ -273,6 +273,73 @@ public static class GameDataLoader
 			ValidateResistance(rules.Resistances.BasePoisonResistancePercent, "resistances.basePoisonResistancePercent", errors);
 			ValidatePercent(rules.Resistances.MaximumPercent, "resistances.maximumPercent", errors);
 		}
+
+		if (rules.Combat is null)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat must be an object when present.");
+		}
+		else
+		{
+			ValidateCombatRules(rules.Combat, errors);
+		}
+	}
+
+	private static void ValidateCombatRules(CombatRules combat, List<string> errors)
+	{
+		if (combat.AttackIntervalSeconds < 1)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.attackIntervalSeconds must be positive (got {combat.AttackIntervalSeconds}).");
+		}
+
+		if (combat.StaminaCostPerAttack < 0)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.staminaCostPerAttack cannot be negative (got {combat.StaminaCostPerAttack}).");
+		}
+
+		if (combat.LowStaminaDamageMultiplier is < 0 or > 1)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.lowStaminaDamageMultiplier must be between 0 and 1 (got {combat.LowStaminaDamageMultiplier}).");
+		}
+
+		if (combat.BaseHitChancePercent is < 1 or > 100)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.baseHitChancePercent must be between 1 and 100 (got {combat.BaseHitChancePercent}).");
+		}
+
+		if (combat.DefensePenaltyPerPoint < 0)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.defensePenaltyPerPoint cannot be negative (got {combat.DefensePenaltyPerPoint}).");
+		}
+
+		if (combat.MinimumHitChancePercent is < 0 or > 100)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.minimumHitChancePercent must be between 0 and 100 (got {combat.MinimumHitChancePercent}).");
+		}
+
+		if (combat.MaximumHitChancePercent is < 0 or > 100 || combat.MaximumHitChancePercent < combat.MinimumHitChancePercent)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.maximumHitChancePercent must be between minimumHitChancePercent and 100 (got {combat.MaximumHitChancePercent}).");
+		}
+
+		if (combat.ArmorMitigationPerPointPercent < 0)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.armorMitigationPerPointPercent cannot be negative (got {combat.ArmorMitigationPerPointPercent}).");
+		}
+
+		if (combat.MaximumArmorMitigationPercent is < 0 or > 100)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.maximumArmorMitigationPercent must be between 0 and 100 (got {combat.MaximumArmorMitigationPercent}).");
+		}
+
+		if (combat.CriticalDamageMultiplier < 1)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.criticalDamageMultiplier must be at least 1 (got {combat.CriticalDamageMultiplier}).");
+		}
+
+		if (combat.PlayerRecoverySeconds < 1)
+		{
+			errors.Add($"{CharacterRulesFileName}: combat.playerRecoverySeconds must be positive (got {combat.PlayerRecoverySeconds}).");
+		}
 	}
 
 	private static void ValidatePositive(double value, string field, List<string> errors)
@@ -697,6 +764,16 @@ public static class GameDataLoader
 		if (mobile.LeashRange < mobile.AggroRange)
 		{
 			errors.Add($"{location}: leashRange must be greater than or equal to aggroRange ({mobile.AggroRange}).");
+		}
+
+		if (mobile.CriticalChancePercent is < 0 or > 100)
+		{
+			errors.Add($"{location}: criticalChancePercent must be between 0 and 100 (got {mobile.CriticalChancePercent}).");
+		}
+
+		if (mobile.ExperienceReward < 0)
+		{
+			errors.Add($"{location}: experienceReward cannot be negative (got {mobile.ExperienceReward}).");
 		}
 
 		if (mobile.Skills is null)

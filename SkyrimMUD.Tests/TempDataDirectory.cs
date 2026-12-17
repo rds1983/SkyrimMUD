@@ -44,6 +44,19 @@ internal sealed class TempDataDirectory : IDisposable
 				"baseShockResistancePercent": -5,
 				"basePoisonResistancePercent": 0,
 				"maximumPercent": 80
+			},
+			"combat": {
+				"attackIntervalSeconds": 2,
+				"staminaCostPerAttack": 10,
+				"lowStaminaDamageMultiplier": 0.5,
+				"baseHitChancePercent": 75,
+				"defensePenaltyPerPoint": 2,
+				"minimumHitChancePercent": 5,
+				"maximumHitChancePercent": 95,
+				"armorMitigationPerPointPercent": 2,
+				"maximumArmorMitigationPercent": 80,
+				"criticalDamageMultiplier": 2,
+				"playerRecoverySeconds": 3
 			}
 		}
 		""";
@@ -132,6 +145,8 @@ internal sealed class TempDataDirectory : IDisposable
 			"attackIntervalSeconds": 3,
 			"aggroRange": 0,
 			"leashRange": 2,
+			"criticalChancePercent": 5,
+			"experienceReward": 40,
 			"skills": [
 				{ "skill": "one-handed", "level": 5 }
 			],

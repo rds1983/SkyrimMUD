@@ -27,5 +27,18 @@
 		"baseShockResistancePercent": 0,
 		"basePoisonResistancePercent": 0,
 		"maximumPercent": 85
+	},
+	"combat": {
+		"attackIntervalSeconds": 2,
+		"staminaCostPerAttack": 10,
+		"lowStaminaDamageMultiplier": 0.5,
+		"baseHitChancePercent": 75,
+		"defensePenaltyPerPoint": 2,
+		"minimumHitChancePercent": 5,
+		"maximumHitChancePercent": 95,
+		"armorMitigationPerPointPercent": 2,
+		"maximumArmorMitigationPercent": 80,
+		"criticalDamageMultiplier": 2,
+		"playerRecoverySeconds": 5
 	}
 }

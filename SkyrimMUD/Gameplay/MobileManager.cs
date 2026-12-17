@@ -8,19 +8,16 @@ public sealed class MobileManager
 {
 	private readonly GameData _data;
 	private readonly ActivityScheduler _scheduler;
-	private readonly Random _random;
-	private readonly List<MobileInstance> _instances = [];
-	private readonly AttackCommand _attackCommand;
+	private readonly AttackCommand _attackCommand = new();
 	private readonly MoveCommand _moveCommand = new();
 
-	public MobileManager(GameData data, ActivityScheduler scheduler, Random? random = null)
+	public MobileManager(GameData data, ActivityScheduler scheduler)
 	{
 		ArgumentNullException.ThrowIfNull(data);
 		ArgumentNullException.ThrowIfNull(scheduler);
 		_data = data;
 		_scheduler = scheduler;
-		_random = random ?? Random.Shared;
-		_attackCommand = new AttackCommand(_random);
+		GameContext.Mobiles = this;
 
 		foreach (var area in data.Areas)
 		{
@@ -35,7 +32,7 @@ public sealed class MobileManager
 		}
 	}
 
-	public IReadOnlyList<MobileInstance> Instances => _instances;
+	public IReadOnlyList<MobileInstance> Instances => GameContext.MobileInstances;
 
 	public void SpawnAll()
 	{
@@ -95,7 +92,7 @@ public sealed class MobileManager
 	public IReadOnlyList<MobileInstance> GetMobilesInRoom(Room room)
 	{
 		ArgumentNullException.ThrowIfNull(room);
-		return _instances
+		return GameContext.MobileInstances
 			.Where(mobile => ReferenceEquals(mobile.CurrentRoom, room))
 			.ToArray();
 	}
@@ -103,16 +100,16 @@ public sealed class MobileManager
 	public bool RemoveMobile(MobileInstance mobile)
 	{
 		ArgumentNullException.ThrowIfNull(mobile);
-		if (!_instances.Remove(mobile))
+		if (!GameContext.MobileInstances.Contains(mobile))
 		{
 			return false;
 		}
 
+		GameContext.UnregisterMobile(mobile);
 		mobile.Slot.Instance = null;
 		mobile.Target = null;
 		mobile.NextAttackAt = null;
 		mobile.CurrentHealth = 0;
-		GameContext.UnregisterCreature(mobile);
 		return true;
 	}
 
@@ -122,7 +119,7 @@ public sealed class MobileManager
 			.Where(creature => creature is Player && creature.IsAlive && creature.IsInWorld)
 			.ToArray();
 
-		foreach (var mobile in _instances.ToArray())
+		foreach (var mobile in GameContext.MobileInstances.ToArray())
 		{
 			if (!mobile.IsInWorld)
 			{
@@ -221,13 +218,7 @@ public sealed class MobileManager
 
 	private void TryAttack(MobileInstance mobile, Creature target, DateTimeOffset now)
 	{
-		if (mobile.NextAttackAt is { } nextAttackAt && now < nextAttackAt)
-		{
-			return;
-		}
-
-		ExecuteMobileCommand(mobile, _attackCommand, "attack", target.Name);
-		mobile.NextAttackAt = now + TimeSpan.FromSeconds(mobile.Definition.AttackIntervalSeconds);
+		ExecuteMobileCommand(mobile, _attackCommand, "attack", target.Name, now);
 	}
 
 	private void ResetMobile(MobileInstance mobile)
@@ -321,14 +312,23 @@ public sealed class MobileManager
 		}
 	}
 
-	private CommandContext CreateMobileContext(MobileInstance mobile, string command = "", string argument = "")
+	private CommandContext CreateMobileContext(
+		MobileInstance mobile,
+		string command = "",
+		string argument = "",
+		DateTimeOffset? now = null)
 	{
-		return new CommandContext(mobile, command, argument);
+		return new CommandContext(mobile, command, argument, now: now);
 	}
 
-	private void ExecuteMobileCommand(MobileInstance mobile, BaseCommand command, string word, string argument)
+	private void ExecuteMobileCommand(
+		MobileInstance mobile,
+		BaseCommand command,
+		string word,
+		string argument,
+		DateTimeOffset? now = null)
 	{
-		var context = CreateMobileContext(mobile, word, argument);
+		var context = CreateMobileContext(mobile, word, argument, now);
 		command.Execute(context);
 	}
 
@@ -340,8 +340,7 @@ public sealed class MobileManager
 			?? throw new InvalidOperationException($"Mobile spawn '{slot.Mobile?.Id}' has no room.");
 		var instance = new MobileInstance(slot, definition, room);
 		slot.Instance = instance;
-		_instances.Add(instance);
-		GameContext.RegisterCreature(instance);
+		GameContext.RegisterMobile(instance);
 		return instance;
 	}
 }

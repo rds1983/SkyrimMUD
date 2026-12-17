@@ -11,6 +11,8 @@
 	"attackIntervalSeconds": 3,
 	"aggroRange": 0,
 	"leashRange": 1,
+	"criticalChancePercent": 8,
+	"experienceReward": 60,
 	"skills": [
 		{ "skill": "one-handed", "level": 20 },
 		{ "skill": "light-armor", "level": 15 }

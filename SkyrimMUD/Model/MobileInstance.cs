@@ -25,6 +25,4 @@ public sealed class MobileInstance : Creature
 	public override string LookDescription => Definition.Description;
 
 	public Creature? Target { get; internal set; }
-
-	public DateTimeOffset? NextAttackAt { get; internal set; }
 }

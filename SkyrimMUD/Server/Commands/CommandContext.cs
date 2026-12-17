@@ -5,6 +5,7 @@ namespace SkyrimMUD.Server.Commands;
 internal sealed class CommandContext
 {
 	private readonly ClientSession? _session;
+	private DateTimeOffset? _now;
 
 	public CommandContext(ClientSession session, string command, string argument)
 		: this(
@@ -19,7 +20,8 @@ internal sealed class CommandContext
 		Creature actor,
 		string command,
 		string argument,
-		ClientSession? session = null)
+		ClientSession? session = null,
+		DateTimeOffset? now = null)
 	{
 		ArgumentNullException.ThrowIfNull(actor);
 		ArgumentNullException.ThrowIfNull(command);
@@ -29,6 +31,7 @@ internal sealed class CommandContext
 		_session = session;
 		Command = command;
 		Argument = argument;
+		_now = now;
 	}
 
 	public Creature Actor { get; }
@@ -38,6 +41,8 @@ internal sealed class CommandContext
 	public string Command { get; }
 
 	public string Argument { get; }
+
+	public DateTimeOffset Now => _now ??= GameContext.Activities.Now;
 
 	public Room CurrentRoom
 	{
@@ -139,6 +144,6 @@ internal sealed class CommandContext
 
 	public CommandContext WithCommand(string command, string argument)
 	{
-		return new CommandContext(Actor, command, argument, _session);
+		return new CommandContext(Actor, command, argument, _session, _now);
 	}
 }

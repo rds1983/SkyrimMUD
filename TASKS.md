@@ -69,7 +69,7 @@ Rules:
   Implemented JSON mobile templates (one per file under `Data/Mobiles/`), room spawn points, static Requiem-style stats/skills/loot hooks, area-wide repop, hostile aggro, pursuit, attacks, leash resets, and the shared `Creature` base for players and mobiles.
   Done when spawns, area repop, aggro, pursuit, attacks, leash resets, and invalid references are tested.
 
-- [ ] **T013 — Combat, death, respawn, and kill XP.**
+- [x] **T013 — Combat, death, respawn, and kill XP.**
   Implement player-facing combat commands and real-time combat using tick-based cooldowns with Requiem-inspired lethality: attacks, armor and defense mitigation, criticals, stamina-aware actions, shared `Creature` damage/death handling, hostile attacks integrated with combat, player death and recovery, loot hook handoff, and XP rewards granted only from killing mobiles. Connect the progression engine to kill rewards.
   Done when tests cover hit resolution, mitigation, cooldowns, player and mobile death, recovery, loot hooks, and XP awards, and an integration test completes a kill through the server.
 
@@ -78,7 +78,7 @@ Rules:
   Done when a new character can reach the town, travel to the hunting ground, defeat at least one mobile, gain XP, and return, with tests for the playable loop and world-data validation.
 
 - [ ] **T015 — Inventory, equipment, loot, and currency.**
-  Add JSON item definitions, inventories, pickup/drop, equip/unequip with slot and requirement validation, Requiem-inspired equipment stats and loot values, loot tables, gold/currency, item stacking where applicable, and persistence.
+  Add JSON item definitions, inventories, pickup/drop, equip/unequip with slot and requirement validation, Requiem-inspired equipment stats and loot values, loot tables consuming the mobile loot hooks handed off by combat, gold/currency, item stacking where applicable, and persistence.
   Done when tests cover inventory limits, equipment effects on stats, loot generation, stacking, and save/load round trips.
 
 - [ ] **T016 — Magic, abilities, and status effects.**

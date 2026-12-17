@@ -12,8 +12,10 @@ public static class GameContext
 	private static AccountStore? _accounts;
 	private static ActivityScheduler? _activities;
 	private static MobileManager? _mobiles;
+	private static CombatEngine? _combat;
 	private static MudServer? _server;
-	private static readonly List<Creature> Creatures = [];
+	private static readonly List<Player> _playerInstances = [];
+	private static readonly List<MobileInstance> _mobileInstances = [];
 
 	public static GameData GameData
 	{
@@ -39,38 +41,81 @@ public static class GameContext
 		set => _mobiles = value ?? throw new ArgumentNullException(nameof(value));
 	}
 
+	public static CombatEngine Combat
+	{
+		get => _combat ?? throw new InvalidOperationException("GameContext.Combat has not been set.");
+		set => _combat = value ?? throw new ArgumentNullException(nameof(value));
+	}
+
 	public static MudServer Server
 	{
 		get => _server ?? throw new InvalidOperationException("GameContext.Server has not been set.");
 		set => _server = value ?? throw new ArgumentNullException(nameof(value));
 	}
 
+	public static IReadOnlyList<Player> PlayerInstances => _playerInstances;
+
+	public static IReadOnlyList<MobileInstance> MobileInstances => _mobileInstances;
+
 	public static IReadOnlyList<Creature> GetAllCreatures()
 	{
-		return Creatures;
+		var creatures = new List<Creature>(_playerInstances.Count + _mobileInstances.Count);
+		creatures.AddRange(_playerInstances);
+		creatures.AddRange(_mobileInstances);
+		return creatures;
 	}
 
 	public static IReadOnlyList<Creature> GetRoomCreatures(Room room)
 	{
 		ArgumentNullException.ThrowIfNull(room);
-		return Creatures
-			.Where(creature => ReferenceEquals(creature.CurrentRoom, room))
-			.ToArray();
+		var creatures = new List<Creature>();
+		foreach (var mobile in _mobileInstances)
+		{
+			if (ReferenceEquals(mobile.CurrentRoom, room))
+			{
+				creatures.Add(mobile);
+			}
+		}
+
+		foreach (var player in _playerInstances)
+		{
+			if (ReferenceEquals(player.CurrentRoom, room))
+			{
+				creatures.Add(player);
+			}
+		}
+
+		return creatures;
 	}
 
-	internal static void RegisterCreature(Creature creature)
+	internal static void RegisterPlayer(Player player)
 	{
-		ArgumentNullException.ThrowIfNull(creature);
-		if (!Creatures.Contains(creature))
+		ArgumentNullException.ThrowIfNull(player);
+		if (!_playerInstances.Contains(player))
 		{
-			Creatures.Add(creature);
+			_playerInstances.Add(player);
 		}
 	}
 
-	internal static void UnregisterCreature(Creature creature)
+	internal static void UnregisterPlayer(Player player)
 	{
-		ArgumentNullException.ThrowIfNull(creature);
-		Creatures.Remove(creature);
+		ArgumentNullException.ThrowIfNull(player);
+		_playerInstances.Remove(player);
+	}
+
+	internal static void RegisterMobile(MobileInstance mobile)
+	{
+		ArgumentNullException.ThrowIfNull(mobile);
+		if (!_mobileInstances.Contains(mobile))
+		{
+			_mobileInstances.Add(mobile);
+		}
+	}
+
+	internal static void UnregisterMobile(MobileInstance mobile)
+	{
+		ArgumentNullException.ThrowIfNull(mobile);
+		_mobileInstances.Remove(mobile);
 	}
 
 	public static void Reset()
@@ -79,7 +124,9 @@ public static class GameContext
 		_accounts = null;
 		_activities = null;
 		_mobiles = null;
+		_combat = null;
 		_server = null;
-		Creatures.Clear();
+		_playerInstances.Clear();
+		_mobileInstances.Clear();
 	}
 }

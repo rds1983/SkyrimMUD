@@ -187,7 +187,7 @@ public class ActivitySchedulerTests : IDisposable
 		player.Resources.Magicka = 70;
 		player.Resources.Stamina = 80;
 		GameContext.GameData = data;
-		GameContext.RegisterCreature(player);
+		GameContext.RegisterPlayer(player);
 
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
@@ -234,7 +234,7 @@ public class ActivitySchedulerTests : IDisposable
 		player.Perks["destruction-mastery"] = new PlayerPerk(data.Perks["destruction-mastery"], 1);
 		player.Resources.Magicka = 50;
 		GameContext.GameData = data;
-		GameContext.RegisterCreature(player);
+		GameContext.RegisterPlayer(player);
 
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);

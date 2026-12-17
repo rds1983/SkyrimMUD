@@ -28,6 +28,12 @@ public abstract class Creature
 	public bool IsAlive => CurrentHealth > 0;
 
 	[JsonIgnore]
+	public DateTimeOffset? NextAttackAt { get; internal set; }
+
+	[JsonIgnore]
+	public DateTimeOffset? DiedAt { get; internal set; }
+
+	[JsonIgnore]
 	public virtual string LookDescription => string.Empty;
 
 	[JsonIgnore]
@@ -77,6 +83,7 @@ public abstract class Creature
 	public virtual void RestoreHealth()
 	{
 		CurrentHealth = MaxHealth;
+		DiedAt = null;
 	}
 
 	public virtual string GetRoomDescription()

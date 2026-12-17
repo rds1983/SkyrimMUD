@@ -51,14 +51,14 @@ internal sealed class ClientSession
 			if (_player is not null)
 			{
 				_player.Session = null;
-				GameContext.UnregisterCreature(_player);
+				GameContext.UnregisterPlayer(_player);
 			}
 
 			_player = value;
 			if (_player is not null)
 			{
 				_player.Session = this;
-				GameContext.RegisterCreature(_player);
+				GameContext.RegisterPlayer(_player);
 			}
 		}
 	}

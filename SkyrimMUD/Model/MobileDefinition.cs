@@ -26,6 +26,10 @@ public sealed class MobileDefinition
 
 	public int LeashRange { get; set; }
 
+	public double CriticalChancePercent { get; set; } = 5;
+
+	public int ExperienceReward { get; set; }
+
 	public List<MobileSkill> Skills { get; set; } = [];
 
 	public List<string> Loot { get; set; } = [];
