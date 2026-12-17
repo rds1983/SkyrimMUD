@@ -82,4 +82,5 @@ The prompt shows current health, magicka, and stamina followed by `->`, for exam
 - Accounts and characters are stored as JSON under `Data/Accounts`; see [JSON game data](DataFormat.md).
 - Passwords are hashed with salted PBKDF2-SHA256 and are never stored or logged in plaintext.
 - Character state, including the current room, is saved on quit to the main menu, logout, idle timeout, network disconnect, reconnect takeover, and server shutdown. Logging in again resumes the saved room.
+- Current health, magicka, and stamina are runtime resources; they start at their derived maxima when the character is created or loaded and regenerate on the world tick. They are not persisted in `player.json`.
 - While a character is in the world, their input and output are appended to `logs/yyyy-MM-dd.txt` in that character's folder under `Data/Accounts`. Transcripts are timestamped, include `> ` before input lines, and contain no rich-text markup or ANSI codes.

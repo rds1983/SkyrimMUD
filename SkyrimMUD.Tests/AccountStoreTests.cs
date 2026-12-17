@@ -130,6 +130,33 @@ public class AccountStoreTests
 	}
 
 	[Fact]
+	public void CreatePlayer_initializes_resources_and_reload_uses_derived_maxima()
+	{
+		using var dataDirectory = new TempDataDirectory();
+		dataDirectory.WriteValidGame();
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		var store = new AccountStore(data);
+		var account = store.RegisterAccount("hero", "secret1");
+
+		var player = store.CreatePlayer(account, "Adventurer");
+		Assert.Equal(120, player.Resources.Health);
+		Assert.Equal(80, player.Resources.Magicka);
+		Assert.Equal(90, player.Resources.Stamina);
+
+		player.AttributePoints.Health = 2;
+		player.AttributePoints.Magicka = 1;
+		player.AttributePoints.Stamina = 3;
+		store.SavePlayer(account, player);
+
+		var reloaded = new AccountStore(data);
+		var reloadedAccount = reloaded.Login("hero", "secret1");
+		var reloadedPlayer = Assert.Single(reloaded.GetPlayers(reloadedAccount));
+		Assert.Equal(144, reloadedPlayer.Resources.Health);
+		Assert.Equal(88, reloadedPlayer.Resources.Magicka);
+		Assert.Equal(117, reloadedPlayer.Resources.Stamina);
+	}
+
+	[Fact]
 	public void CreatePlayer_uses_configured_starting_character_level()
 	{
 		using var dataDirectory = new TempDataDirectory();
@@ -229,6 +256,9 @@ public class AccountStoreTests
 		Assert.Equal(0, reloadedPlayer.AvailablePerkPoints);
 		Assert.Empty(reloadedPlayer.Skills);
 		Assert.Empty(reloadedPlayer.Perks);
+		Assert.Equal(120, reloadedPlayer.Resources.Health);
+		Assert.Equal(80, reloadedPlayer.Resources.Magicka);
+		Assert.Equal(90, reloadedPlayer.Resources.Stamina);
 	}
 
 	[Fact]

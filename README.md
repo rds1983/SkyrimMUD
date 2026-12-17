@@ -37,9 +37,9 @@ C# source in `SkyrimMUD/` and `SkyrimMUD.Tests/`, excluding `bin/` and `obj/`. L
 
 | Project | Files | Lines | Blank | Comment | Code | Size |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `SkyrimMUD` | 69 | 5,794 | 888 | 0 | 4,906 | 144.9 KiB |
-| `SkyrimMUD.Tests` | 21 | 4,034 | 532 | 2 | 3,500 | 125.5 KiB |
-| **Total** | **90** | **9,828** | **1,420** | **2** | **8,406** | **270.4 KiB** |
+| `SkyrimMUD` | 73 | 6,242 | 954 | 0 | 5,288 | 154.3 KiB |
+| `SkyrimMUD.Tests` | 22 | 4,362 | 592 | 2 | 3,768 | 135.7 KiB |
+| **Total** | **95** | **10,604** | **1,546** | **2** | **9,056** | **290.0 KiB** |
 
 ## Documentation
 

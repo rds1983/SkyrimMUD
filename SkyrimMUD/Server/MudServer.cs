@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using NLog;
+using SkyrimMUD.Activities;
 using SkyrimMUD.Data;
 using SkyrimMUD.Model;
 using SkyrimMUD.Server.Commands;
@@ -18,6 +19,7 @@ public sealed class MudServer
 	private readonly int _port;
 	private readonly ILogger _logger;
 	private readonly TimeProvider _timeProvider;
+	private readonly ActivityScheduler _activities;
 	private readonly ConcurrentQueue<TcpClient> _newClients = new();
 	private readonly List<ClientSession> _sessions = [];
 	private readonly List<Task> _cleanupTasks = [];
@@ -42,6 +44,10 @@ public sealed class MudServer
 		_port = port;
 		_logger = logger;
 		_timeProvider = timeProvider ?? TimeProvider.System;
+		_activities = new ActivityScheduler(
+			_timeProvider,
+			exception => _logger.Error(exception, "Scheduled world activity failed."));
+		_activities.AddActivity(new RegenActivity(GetOnlinePlayers, Data.CharacterRules));
 		GameContext.Server = this;
 		ResolveDefaultPlayer();
 		_commands = CreateCommands();
@@ -94,6 +100,7 @@ public sealed class MudServer
 				AddNewSessions();
 				ProcessInput();
 				CheckIdleTimeouts();
+				_activities.Tick();
 				FlushOutput();
 				PublishSnapshot();
 				var remaining = Pulse - Stopwatch.GetElapsedTime(started);
@@ -397,6 +404,14 @@ public sealed class MudServer
 			session.CurrentRoom.Id);
 	}
 
+	private IEnumerable<Player> GetOnlinePlayers()
+	{
+		return _sessions
+			.Where(session => session.IsActive && session.Player is not null)
+			.Select(session => session.Player!)
+			.ToArray();
+	}
+
 	internal ClientSession[] GetOtherOccupants(Room room, ClientSession except)
 	{
 		return _sessions
@@ -496,6 +511,7 @@ public sealed class MudServer
 	private void Shutdown()
 	{
 		_stopping = true;
+		_activities.Stop();
 		_acceptCts?.Cancel();
 		_listener?.Stop();
 

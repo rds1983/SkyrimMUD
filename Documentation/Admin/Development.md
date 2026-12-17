@@ -17,7 +17,7 @@ dotnet build SkyrimMUD.slnx
 dotnet test SkyrimMUD.slnx
 ```
 
-Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration, two-phase game-data loading and reference resolution, character rules and derived stats, skill catalogue validation, progression costs and leveling, perk definitions/prerequisites/effects, progression commands, account and character JSON persistence, direction parsing, server binding, session limits, idle timeouts, command rate limiting, overlong input validation, Telnet framing, multi-client cleanup, player logs, and real TCP server integration using temporary data directories. Server tests assert game state and behavior through published snapshots rather than verbatim reply text.
+Tests are xUnit tests in `SkyrimMUD.Tests/`. They cover NLog configuration, two-phase game-data loading and reference resolution, character rules and derived stats, skill catalogue validation, progression costs and leveling, perk definitions/prerequisites/effects, progression commands, account and character JSON persistence, direction parsing, server binding, session limits, idle timeouts, command rate limiting, overlong input validation, Telnet framing, multi-client cleanup, deterministic activity scheduling and regeneration using a controllable clock, player logs, and real TCP server integration using temporary data directories. Server tests assert game state and behavior through published snapshots rather than verbatim reply text.
 
 ## Run
 
@@ -44,10 +44,18 @@ The main thread runs the pulse loop in `MudServer.Run`. On each pulse it:
 1. Turns newly accepted TCP connections into sessions, rejecting those above `server.maxConnections`.
 2. Drains queued input lines, enforces length and per-session command rate limits, and processes accepted input synchronously.
 3. Checks idle timeouts, saving and disconnecting expired sessions.
-4. Mutates session and world state.
+4. Ticks registered world activities and due scheduled work on the game-loop thread.
 5. Queues output for flushing and publishes an immutable state snapshot.
 
 Network helper threads only accept connections, parse incoming bytes into per-connection input queues (stripping Telnet negotiation sequences and enforcing `server.maxInputLength`), and write queued output to sockets. They do not access or mutate session or game state. Keep session/world state ownership on the game-loop thread; do not add locks around game data.
+
+## World Tick
+
+`MudServer` owns an `ActivityScheduler` that is driven by the injected `TimeProvider` and ticked once per pulse on the game-loop thread. Due work runs synchronously ordered by due time, with registration order breaking ties.
+
+Recurring systems derive from `BaseActivity` and register with `AddActivity`; the activity runs again after its `Period` from its previous due time. `RegenActivity` uses this for per-second regeneration. Future spawning, AI updates, and respawn hooks use the same recurring activity mechanism. One-shot events such as cooldowns, timed effect expirations, and respawn delays use `Schedule` or `ScheduleAt`; each returns a handle that cancels the pending work when disposed. Exceptions from callbacks or activities are reported to the server logger without stopping other due work. On shutdown, `Stop` clears pending callbacks and activities and rejects new work.
+
+Player runtime resources live in `Player.Resources` (current health, magicka, and stamina plus fractional regeneration carry). They are initialized to the character's derived maxima when a character is created or loaded and are not persisted in `player.json`. The heartbeat applies per-second regeneration from `character-rules.json` and active perk modifiers, capped at the derived maxima.
 
 ## Logging
 

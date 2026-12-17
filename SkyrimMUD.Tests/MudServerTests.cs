@@ -445,6 +445,39 @@ public class MudServerTests
 			snapshot.ProcessedCommands >= beforeViewCommands + 3);
 	}
 
+	[Fact]
+	public async Task World_tick_regenerates_resources_for_online_players()
+	{
+		var clock = new ManualTimeProvider();
+		await using var fixture = await MudServerFixture.StartAsync(
+			dataDirectory => ConfigureDefaultPlayer(dataDirectory),
+			clock);
+
+		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Any(entry => entry.Name == "Hero"));
+		var player = GameContext.Accounts.FindPlayer("Hero");
+		Assert.NotNull(player);
+		Assert.Equal(120, player.Resources.Health);
+		Assert.Equal(80, player.Resources.Magicka);
+		Assert.Equal(90, player.Resources.Stamina);
+
+		player.Resources.Health = 60;
+		player.Resources.Magicka = 70;
+		player.Resources.Stamina = 80;
+		clock.Advance(TimeSpan.FromSeconds(60));
+
+		await fixture.WaitForAsync(_ =>
+			player.Resources.Health == 61
+			&& player.Resources.Magicka == 72
+			&& player.Resources.Stamina == 85);
+		Assert.Equal(61, player.Resources.Health);
+		Assert.Equal(72, player.Resources.Magicka);
+		Assert.Equal(85, player.Resources.Stamina);
+
+		await client.SendLinesAsync("quit", "q", "q");
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+	}
+
 	private static void ConfigureDefaultPlayer(
 		TempDataDirectory dataDirectory,
 		int maxConnections = 100,

@@ -28,7 +28,7 @@ If the server administrator configured a default player, your first connection m
 | `west`, `east`, `north`, `south`, `up`, `down` | Move through that exit if it exists. |
 | `w`, `e`, `n`, `s`, `u`, `d` | Short aliases for the six directions. |
 | `say <message>` | Talk to other characters in the same room. |
-| `stats` or `score` | View your level, XP, derived stats, resistances, and available points. |
+| `stats` or `score` | View your level, XP, current/maximum resources, derived stats, resistances, and available points. |
 | `skills` or `skill` | View skill levels and the XP cost for the next raise. |
 | `perks` or `perk` | View perk ranks and next-rank requirements. |
 | `raise <skill>` or `train <skill>` | Spend XP to raise a skill by one. |
@@ -51,6 +51,8 @@ While you are in the world, the server shows a prompt after room views, command 
 Character progress, including the current room, is saved when you quit to the main menu, disconnect, are replaced by a reconnect, time out from inactivity, and when the server shuts down. Logging in again resumes in the saved room. From the main menu, `q` logs out to the welcome menu, and `q` at the welcome menu closes the connection.
 
 By default an inactive connection is disconnected after 5 minutes without input, saving your character. Overly long input lines and messages sent too quickly may be rejected; wait briefly and try again.
+
+While you are in the world, health, magicka, and stamina regenerate slowly according to the server's per-minute rates, capped at their derived maxima. Requiem-style settings may disable health regeneration entirely.
 
 ## Example Session
 

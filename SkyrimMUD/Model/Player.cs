@@ -15,6 +15,9 @@ public sealed class Player
 
 	public CharacterAttributePoints AttributePoints { get; set; } = new();
 
+	[JsonIgnore]
+	public PlayerResources Resources { get; } = new();
+
 	public long Experience { get; set; }
 
 	public int CharacterLevel { get; set; } = 1;

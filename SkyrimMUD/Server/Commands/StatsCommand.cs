@@ -32,9 +32,9 @@ internal sealed class StatsCommand : BaseCommand
 			+ "  Attribute points: " + player.AvailableAttributePoints
 			+ "  Perk points: " + player.AvailablePerkPoints);
 		context.WriteLine(
-			"Health: " + stats.MaxHealth
-			+ "  Magicka: " + stats.MaxMagicka
-			+ "  Stamina: " + stats.MaxStamina);
+			"Health: " + player.Resources.Health + "/" + stats.MaxHealth
+			+ "  Magicka: " + player.Resources.Magicka + "/" + stats.MaxMagicka
+			+ "  Stamina: " + player.Resources.Stamina + "/" + stats.MaxStamina);
 		context.WriteLine(
 			"Regen/min: Health " + ProgressionCommandSupport.FormatNumber(stats.HealthRegenerationPercentPerMinute)
 			+ "%, Magicka " + ProgressionCommandSupport.FormatNumber(stats.MagickaRegenerationPercentPerMinute)

@@ -10,6 +10,7 @@ public sealed class AccountStore
 	private readonly IReadOnlyDictionary<int, Room> _rooms;
 	private readonly int _startRoomId;
 	private readonly ProgressionRules _progressionRules;
+	private readonly CharacterRules _characterRules;
 	private readonly IReadOnlyDictionary<string, SkillDefinition> _skills;
 	private readonly IReadOnlyDictionary<string, PerkDefinition> _perks;
 	private readonly Dictionary<string, Account> _accounts = new(StringComparer.OrdinalIgnoreCase);
@@ -24,6 +25,7 @@ public sealed class AccountStore
 		_rooms = data.Rooms;
 		_startRoomId = data.Config.StartRoom.Id;
 		_progressionRules = data.ProgressionRules;
+		_characterRules = data.CharacterRules;
 		_skills = data.Skills;
 		_perks = data.Perks;
 		Load();
@@ -142,6 +144,7 @@ public sealed class AccountStore
 			CharacterLevel = _progressionRules.Leveling.StartingLevel,
 			Account = account
 		};
+		RestoreResources(player);
 		SavePlayer(account, player);
 
 		_players.Add(player.Name, player);
@@ -261,6 +264,16 @@ public sealed class AccountStore
 					continue;
 				}
 
+				try
+				{
+					RestoreResources(player);
+				}
+				catch (GameActionException exception)
+				{
+					errors.Add($"{playerPath}: {exception.Message}");
+					continue;
+				}
+
 				if (!_players.TryAdd(player.Name, player))
 				{
 					errors.Add($"{playerPath}: duplicate character name '{player.Name}'.");
@@ -276,6 +289,13 @@ public sealed class AccountStore
 		{
 			throw new GameDataLoadException(errors);
 		}
+	}
+
+	private void RestoreResources(Player player)
+	{
+		var modifiers = PerkEffectCalculator.CalculateModifiers(player);
+		var stats = CharacterStatsCalculator.Derive(_characterRules, player.AttributePoints, modifiers);
+		player.Resources.RestoreAll(stats.MaxHealth, stats.MaxMagicka, stats.MaxStamina);
 	}
 
 	private bool ResolvePlayerProgressionReferences(

@@ -104,7 +104,15 @@ internal sealed class ClientSession
 		var data = GameContext.GameData;
 		var modifiers = PerkEffectCalculator.CalculateModifiers(Player);
 		var stats = CharacterStatsCalculator.Derive(data.CharacterRules, Player.AttributePoints, modifiers);
-		Connection.Send(PromptRenderer.Render(stats, Connection.SupportsColor));
+		Player.Resources.ClampToMaximum(stats);
+		Connection.Send(PromptRenderer.Render(
+			Player.Resources.Health,
+			stats.MaxHealth,
+			Player.Resources.Magicka,
+			stats.MaxMagicka,
+			Player.Resources.Stamina,
+			stats.MaxStamina,
+			Connection.SupportsColor));
 		_promptPending = true;
 	}
 

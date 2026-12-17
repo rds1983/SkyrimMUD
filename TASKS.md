@@ -61,7 +61,7 @@ Rules:
   Add player commands for viewing stats/skills/perks and spending progression resources, including raising skills, allocating attribute points, and learning perks. Commands must validate currency, points, prerequisites, and caps atomically and explain failures clearly.
   Done when command tests cover successful purchases, every rejection path, and no partial state changes on failure.
 
-- [ ] **T011 — Real-time tick and effect scheduler.**
+- [x] **T011 — Real-time tick and effect scheduler.**
   Add a deterministic real-time world tick for cooldowns, regeneration, timed effects, spawning, AI updates, and respawns, with safe startup/shutdown behavior.
   Done when tests use a controllable clock to verify ordering, cooldowns, regeneration, expiration, and clean task shutdown.
 

@@ -123,6 +123,7 @@ Rules:
 - `defense.baseArmor` and `defense.baseDefense` must be non-negative.
 - Resistance base percentages must be between `-100` and `100` (negative values represent weakness); `resistances.maximumPercent` must be between `0` and `100` and caps derived resistances.
 - Derived maximum resources add `attributePoints * perPoint` plus modifiers to the base value and clamp to at least `1`. Regeneration and derived offense/defense values clamp to non-negative; critical chance clamps to `0-100`; resistances cap at `maximumPercent` while weaknesses may be negative.
+- Current health, magicka, and stamina are runtime values initialized to their derived maxima when a character is created or loaded. The world tick applies regeneration once per second: each resource recovers `max * percentPerMinute / 100 / 60` per second, accumulating fractional points until a whole point is gained, including active perk modifiers. Values are capped at their derived maxima. Runtime resources are not stored in `player.json`.
 
 ## Skills: `skills.json`
 
