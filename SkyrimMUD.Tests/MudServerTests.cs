@@ -478,6 +478,55 @@ public class MudServerTests
 		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
 	}
 
+	[Fact]
+	public async Task Server_spawns_mobiles_and_runs_ai_on_world_tick()
+	{
+		var clock = new ManualTimeProvider();
+		await using var fixture = await MudServerFixture.StartAsync(dataDirectory =>
+		{
+			dataDirectory.Write("Mobiles/test-wolf.json", TempDataDirectory.ValidMobile);
+			dataDirectory.Write("world/areas/test-area.json", """
+				{
+					"id": "test-area",
+					"name": "Test Area",
+					"roomIdRange": { "min": 1, "max": 100 },
+					"rooms": [
+						{ "id": 1, "name": "Hub", "description": "A hub.", "exits": { "west": 2 } },
+						{ "id": 2, "name": "Den", "description": "A den.", "exits": { "east": 1 }, "mobileSpawns": [ "test-wolf" ] }
+					]
+				}
+				""");
+			ConfigureDefaultPlayer(dataDirectory);
+		}, clock);
+
+		using var client = await TestMudClient.ConnectAsync(fixture.EndPoint);
+		var entered = await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(entry => entry.Name == "Hero")
+			&& snapshot.Mobiles.Any(mobile => mobile.DefinitionId == "test-wolf" && mobile.CurrentRoomId == 2));
+		var wolf = Assert.Single(entered.Mobiles, mobile => mobile.DefinitionId == "test-wolf");
+		Assert.Equal(50, wolf.CurrentHealth);
+		Assert.Null(wolf.TargetName);
+		var player = GameContext.Accounts.FindPlayer("Hero")
+			?? throw new InvalidOperationException("Default player was not created.");
+		Assert.Equal(120, player.Resources.Health);
+
+		await fixture.ExecuteAsync(client, "west");
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Sessions.Any(session => session.Name == "Hero" && session.CurrentRoomId == 2));
+		await fixture.ExecuteAsync(client, "look wolf");
+
+		clock.Advance(TimeSpan.FromSeconds(1));
+		await fixture.WaitForAsync(snapshot =>
+			snapshot.Mobiles.Any(mobile => mobile.DefinitionId == "test-wolf" && mobile.TargetName == "Hero"));
+
+		clock.Advance(TimeSpan.FromSeconds(1));
+		await fixture.WaitForAsync(_ => player.Resources.Health == 115);
+		Assert.Equal(115, player.Resources.Health);
+
+		await client.SendLinesAsync("quit", "q", "q");
+		await fixture.WaitForAsync(snapshot => snapshot.Sessions.Count == 0);
+	}
+
 	private static void ConfigureDefaultPlayer(
 		TempDataDirectory dataDirectory,
 		int maxConnections = 100,

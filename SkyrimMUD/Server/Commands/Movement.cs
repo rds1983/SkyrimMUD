@@ -18,6 +18,11 @@ internal static class Movement
 
 		context.TellRoom(from, "[gray]" + context.Session.Name + " leaves " + outwardKey + ".[/gray]");
 		context.CurrentRoom = destination;
+		if (context.Session.Player is { } player)
+		{
+			player.MoveTo(destination);
+		}
+
 		context.TellRoom(destination, "[gray]" + context.Session.Name + " arrives from the " + inwardKey + ".[/gray]");
 		RoomRenderer.Show(context);
 	}

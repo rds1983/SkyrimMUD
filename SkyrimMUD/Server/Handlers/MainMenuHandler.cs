@@ -209,11 +209,10 @@ internal sealed class MainMenuHandler : SessionHandler
 	private void EnterWorld(Account account, Player player)
 	{
 		var store = GameContext.Accounts;
-		var room = GameContext.GameData.Rooms.TryGetValue(player.CurrentRoomId, out var savedRoom)
-			? savedRoom
-			: GameContext.GameData.Config.StartRoom;
+		var room = player.CurrentRoom ?? GameContext.GameData.Config.StartRoom;
 
 		player.Account = account;
+		player.MoveTo(room);
 		player.LastLoginAtUtc = DateTime.UtcNow;
 		try
 		{

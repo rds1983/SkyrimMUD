@@ -5,6 +5,7 @@
 		"min": 1,
 		"max": 100
 	},
+	"repopPeriodSeconds": 180,
 	"rooms": [
 		{
 			"id": 1,
@@ -25,7 +26,8 @@
 			"description": "A rutted road winds west between grey boulders and wind-bent pines. The path disappears into a cold mist.",
 			"exits": {
 				"east": 1
-			}
+			},
+			"mobileSpawns": [ "hungry-wolf" ]
 		},
 		{
 			"id": 3,
@@ -65,7 +67,8 @@
 			"description": "A low stone cellar smells of damp earth and old oak casks. A narrow ladder leads back up through the hatch.",
 			"exits": {
 				"up": 1
-			}
+			},
+			"mobileSpawns": [ "cellar-bandit" ]
 		}
 	]
 }

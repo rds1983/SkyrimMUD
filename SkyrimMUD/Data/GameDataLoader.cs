@@ -14,6 +14,7 @@ public static class GameDataLoader
 	public const string ProgressionRulesFileName = "progression-rules.json";
 	public const string PerksFileName = "perks.json";
 	public const string SkillsFileName = "skills.json";
+	public const string MobilesDirectoryRelativePath = "Mobiles";
 	public const string AreasDirectoryRelativePath = "world/areas";
 
 	private static readonly Regex IdPattern = new(
@@ -56,6 +57,10 @@ public static class GameDataLoader
 			CharacterRules = objects.CharacterRules,
 			ProgressionRules = objects.ProgressionRules,
 			Perks = perks,
+			Mobiles = objects.Mobiles.ToDictionary(
+				loadedMobile => loadedMobile.Mobile.Id,
+				loadedMobile => loadedMobile.Mobile,
+				StringComparer.Ordinal),
 			SkillGroups = skillGroups,
 			Skills = skills,
 			Areas = objects.Areas.Select(loadedArea => loadedArea.Area).ToArray(),
@@ -70,8 +75,14 @@ public static class GameDataLoader
 		var progressionRules = LoadProgressionRules(root, errors);
 		var skills = LoadSkills(root, errors);
 		var perks = LoadPerks(root, errors);
+		var mobiles = LoadMobiles(root, errors);
 		var areas = LoadAreas(root, errors, out var rooms);
-		if (config is null || characterRules is null || progressionRules is null || skills is null || perks is null)
+		if (config is null
+			|| characterRules is null
+			|| progressionRules is null
+			|| skills is null
+			|| perks is null
+			|| mobiles is null)
 		{
 			return null;
 		}
@@ -84,6 +95,7 @@ public static class GameDataLoader
 			ProgressionRules = progressionRules,
 			Skills = skills,
 			Perks = perks,
+			Mobiles = mobiles,
 			Areas = areas,
 			Rooms = rooms
 		};
@@ -580,6 +592,162 @@ public static class GameDataLoader
 		}
 	}
 
+	private static List<LoadedMobile>? LoadMobiles(string root, List<string> errors)
+	{
+		var directory = Path.Combine(root, MobilesDirectoryRelativePath);
+		if (!Directory.Exists(directory))
+		{
+			return [];
+		}
+
+		var files = Directory
+			.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly)
+			.OrderBy(path => path, StringComparer.Ordinal)
+			.ToArray();
+		var mobileIds = new HashSet<string>(StringComparer.Ordinal);
+		var loaded = new List<LoadedMobile>();
+		foreach (var file in files)
+		{
+			var displayPath = ToDisplayPath(root, file);
+			var mobile = Deserialize<MobileDefinition>(file, displayPath, errors);
+			if (mobile is null)
+			{
+				continue;
+			}
+
+			ValidateMobile(mobile, displayPath, mobileIds, errors);
+			loaded.Add(new LoadedMobile(mobile, displayPath));
+		}
+
+		return loaded;
+	}
+
+	private static void ValidateMobile(
+		MobileDefinition mobile,
+		string displayPath,
+		HashSet<string> mobileIds,
+		List<string> errors)
+	{
+		var location = string.IsNullOrWhiteSpace(mobile.Id)
+			? $"{displayPath}: mobile"
+			: $"{displayPath}: mobile '{mobile.Id}'";
+		if (string.IsNullOrWhiteSpace(mobile.Id))
+		{
+			errors.Add($"{location}: id is required and cannot be blank.");
+		}
+		else if (!IdPattern.IsMatch(mobile.Id))
+		{
+			errors.Add($"{location}: id must contain only lowercase letters, digits, and single hyphens (for example, 'hungry-wolf').");
+		}
+		else if (!mobileIds.Add(mobile.Id))
+		{
+			errors.Add($"{location}: duplicate mobile id '{mobile.Id}'.");
+		}
+
+		if (string.IsNullOrWhiteSpace(mobile.Name))
+		{
+			errors.Add($"{location}: name is required and cannot be blank.");
+		}
+
+		if (string.IsNullOrWhiteSpace(mobile.Description))
+		{
+			errors.Add($"{location}: description is required and cannot be blank.");
+		}
+
+		if (mobile.Level < 1)
+		{
+			errors.Add($"{location}: level must be positive (got {mobile.Level}).");
+		}
+
+		if (mobile.MaxHealth < 1)
+		{
+			errors.Add($"{location}: maxHealth must be positive (got {mobile.MaxHealth}).");
+		}
+
+		if (mobile.Armor < 0)
+		{
+			errors.Add($"{location}: armor cannot be negative (got {mobile.Armor}).");
+		}
+
+		if (mobile.Defense < 0)
+		{
+			errors.Add($"{location}: defense cannot be negative (got {mobile.Defense}).");
+		}
+
+		if (mobile.MinDamage < 0)
+		{
+			errors.Add($"{location}: minDamage cannot be negative (got {mobile.MinDamage}).");
+		}
+
+		if (mobile.MaxDamage < mobile.MinDamage)
+		{
+			errors.Add($"{location}: maxDamage must be greater than or equal to minDamage (got {mobile.MinDamage}-{mobile.MaxDamage}).");
+		}
+
+		if (mobile.AttackIntervalSeconds < 1)
+		{
+			errors.Add($"{location}: attackIntervalSeconds must be positive (got {mobile.AttackIntervalSeconds}).");
+		}
+
+		if (mobile.AggroRange < 0)
+		{
+			errors.Add($"{location}: aggroRange cannot be negative (got {mobile.AggroRange}).");
+		}
+
+		if (mobile.LeashRange < mobile.AggroRange)
+		{
+			errors.Add($"{location}: leashRange must be greater than or equal to aggroRange ({mobile.AggroRange}).");
+		}
+
+		if (mobile.Skills is null)
+		{
+			errors.Add($"{location}: skills must be an array.");
+		}
+		else
+		{
+			var skillIds = new HashSet<string>(StringComparer.Ordinal);
+			for (var skillIndex = 0; skillIndex < mobile.Skills.Count; skillIndex++)
+			{
+				var skill = mobile.Skills[skillIndex];
+				var skillLocation = $"{location}: skills[{skillIndex}]";
+				if (skill is null)
+				{
+					errors.Add($"{skillLocation}: skill entry cannot be null.");
+					continue;
+				}
+
+				if (skill.Skill is null || string.IsNullOrWhiteSpace(skill.Skill.Id))
+				{
+					errors.Add($"{skillLocation}: skill is required and cannot be blank.");
+				}
+				else if (!skillIds.Add(skill.Skill.Id))
+				{
+					errors.Add($"{skillLocation}: duplicate skill '{skill.Skill.Id}'.");
+				}
+
+				if (skill.Level < 0)
+				{
+					errors.Add($"{skillLocation}: level cannot be negative (got {skill.Level}).");
+				}
+			}
+		}
+
+		if (mobile.Loot is null)
+		{
+			errors.Add($"{location}: loot must be an array.");
+		}
+		else
+		{
+			for (var lootIndex = 0; lootIndex < mobile.Loot.Count; lootIndex++)
+			{
+				if (string.IsNullOrWhiteSpace(mobile.Loot[lootIndex]))
+				{
+					errors.Add($"{location}: loot[{lootIndex}] cannot be blank.");
+				}
+			}
+		}
+	}
+
 	private static SkillsData? LoadSkills(string root, List<string> errors)
 	{
 		var path = Path.Combine(root, SkillsFileName);
@@ -854,6 +1022,11 @@ public static class GameDataLoader
 		{
 			errors.Add($"{AreaLocation(area, displayPath)}: name is required and cannot be blank.");
 		}
+
+		if (area.RepopPeriodSeconds < 1)
+		{
+			errors.Add($"{AreaLocation(area, displayPath)}: repopPeriodSeconds must be positive (got {area.RepopPeriodSeconds}).");
+		}
 	}
 
 	private static void ValidateRoomIdRange(
@@ -935,6 +1108,26 @@ public static class GameDataLoader
 		if (room.Exits is null)
 		{
 			errors.Add($"{roomLocation}: exits must be an object when present.");
+		}
+
+		if (room.MobileSpawns is null)
+		{
+			errors.Add($"{roomLocation}: mobileSpawns must be an array when present.");
+		}
+		else
+		{
+			for (var index = 0; index < room.MobileSpawns.Count; index++)
+			{
+				var slot = room.MobileSpawns[index];
+				if (slot is null)
+				{
+					errors.Add($"{roomLocation}: mobileSpawns[{index}] cannot be null.");
+				}
+				else if (slot.Mobile is null || string.IsNullOrWhiteSpace(slot.Mobile.Id))
+				{
+					errors.Add($"{roomLocation}: mobileSpawns[{index}] requires a mobile id.");
+				}
+			}
 		}
 	}
 
@@ -1031,6 +1224,63 @@ public static class GameDataLoader
 			if (perk is not null)
 			{
 				perksById[perk.Id] = perk;
+			}
+		}
+
+		var mobilesById = new Dictionary<string, MobileDefinition>(StringComparer.Ordinal);
+		foreach (var loadedMobile in objects.Mobiles)
+		{
+			mobilesById[loadedMobile.Mobile.Id] = loadedMobile.Mobile;
+		}
+
+		foreach (var loadedMobile in objects.Mobiles)
+		{
+			var mobile = loadedMobile.Mobile;
+			if (mobile.Skills is null)
+			{
+				continue;
+			}
+
+			foreach (var mobileSkill in mobile.Skills)
+			{
+				if (mobileSkill?.Skill is null || string.IsNullOrWhiteSpace(mobileSkill.Skill.Id))
+				{
+					continue;
+				}
+
+				if (!skillsById.TryGetValue(mobileSkill.Skill.Id, out var skill))
+				{
+					errors.Add($"{loadedMobile.DisplayPath}: mobile '{mobile.Id}': skill '{mobileSkill.Skill.Id}' references unknown skill.");
+				}
+				else
+				{
+					mobileSkill.Skill = skill;
+				}
+			}
+		}
+
+		foreach (var loadedArea in objects.Areas)
+		{
+			foreach (var room in loadedArea.Area.Rooms)
+			{
+				foreach (var slot in room.MobileSpawns)
+				{
+					slot.Room = room;
+					var mobileId = slot.Mobile?.Id;
+					if (string.IsNullOrWhiteSpace(mobileId))
+					{
+						continue;
+					}
+
+					if (!mobilesById.TryGetValue(mobileId, out var mobile))
+					{
+						errors.Add($"{loadedArea.DisplayPath}: room {room.Id}: mobile spawn references unknown mobile '{mobileId}'.");
+					}
+					else
+					{
+						slot.Mobile = mobile;
+					}
+				}
 			}
 		}
 
@@ -1135,6 +1385,8 @@ public static class GameDataLoader
 
 		public required PerksData Perks { get; init; }
 
+		public required List<LoadedMobile> Mobiles { get; init; }
+
 		public required SkillsData Skills { get; init; }
 
 		public required List<LoadedArea> Areas { get; init; }
@@ -1143,4 +1395,6 @@ public static class GameDataLoader
 	}
 
 	private sealed record LoadedArea(Area Area, string DisplayPath);
+
+	private sealed record LoadedMobile(MobileDefinition Mobile, string DisplayPath);
 }

@@ -97,7 +97,7 @@ public class AccountStoreTests
 		var account = store.RegisterAccount("hero", "secret1");
 
 		var player = store.CreatePlayer(account, "Adventurer");
-		Assert.Equal(1, player.CurrentRoomId);
+		Assert.Equal(1, player.CurrentRoom?.Id);
 		Assert.Equal(1, player.CharacterLevel);
 		Assert.Equal(0, player.Experience);
 		Assert.Same(account, player.Account);
@@ -109,7 +109,7 @@ public class AccountStoreTests
 		Assert.Contains("attributePoints", json);
 		Assert.DoesNotContain("password", json);
 
-		player.CurrentRoomId = 4;
+		player.MoveTo(data.Rooms[4]);
 		player.AttributePoints.Health = 2;
 		player.AttributePoints.Magicka = 1;
 		player.AttributePoints.Stamina = 3;
@@ -120,7 +120,7 @@ public class AccountStoreTests
 		var reloadedAccount = reloaded.Login("hero", "secret1");
 		var reloadedPlayer = Assert.Single(reloaded.GetPlayers(reloadedAccount));
 		Assert.Equal("Adventurer", reloadedPlayer.Name);
-		Assert.Equal(4, reloadedPlayer.CurrentRoomId);
+		Assert.Equal(4, reloadedPlayer.CurrentRoom?.Id);
 		Assert.Equal(2, reloadedPlayer.AttributePoints.Health);
 		Assert.Equal(1, reloadedPlayer.AttributePoints.Magicka);
 		Assert.Equal(3, reloadedPlayer.AttributePoints.Stamina);
@@ -385,7 +385,7 @@ public class AccountStoreTests
 		var store = new AccountStore(data);
 		var account = store.RegisterAccount("hero", "secret1");
 		var player = store.CreatePlayer(account, "Adventurer");
-		player.CurrentRoomId = 999;
+		player.MoveTo(new Room { Id = 999 });
 		var path = AccountPaths.GetPlayerFilePath(dataDirectory.Root, account.Name, player.Name);
 		File.WriteAllText(path, JsonSerializer.Serialize(player, JsonDefaults.Options));
 

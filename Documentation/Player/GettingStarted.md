@@ -24,7 +24,7 @@ If the server administrator configured a default player, your first connection m
 
 | Command | What it does |
 | --- | --- |
-| `look` or `l` | Describe your current room, its exits, and other characters present. |
+| `look` or `l` | Describe your current room, its exits, and other characters and creatures present. `look <target>` examines a character or creature in the room. |
 | `west`, `east`, `north`, `south`, `up`, `down` | Move through that exit if it exists. |
 | `w`, `e`, `n`, `s`, `u`, `d` | Short aliases for the six directions. |
 | `say <message>` | Talk to other characters in the same room. |
@@ -53,6 +53,8 @@ Character progress, including the current room, is saved when you quit to the ma
 By default an inactive connection is disconnected after 5 minutes without input, saving your character. Overly long input lines and messages sent too quickly may be rejected; wait briefly and try again.
 
 While you are in the world, health, magicka, and stamina regenerate slowly according to the server's per-minute rates, capped at their derived maxima. Requiem-style settings may disable health regeneration entirely.
+
+Hostile creatures occupy some rooms. They notice you within their aggro range, pursue you while you remain near their home, and attack at set intervals. If you flee beyond their leash range or leave them without a reachable target, they return to their home room and recover their strength.
 
 ## Example Session
 

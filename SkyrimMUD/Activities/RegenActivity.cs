@@ -5,14 +5,14 @@ namespace SkyrimMUD.Activities;
 
 public sealed class RegenActivity : BaseActivity
 {
-	private readonly Func<IEnumerable<Player>> _playersProvider;
+	private readonly Func<IEnumerable<Creature>> _creaturesProvider;
 	private readonly CharacterRules _rules;
 
-	public RegenActivity(Func<IEnumerable<Player>> playersProvider, CharacterRules rules)
+	public RegenActivity(Func<IEnumerable<Creature>> creaturesProvider, CharacterRules rules)
 	{
-		ArgumentNullException.ThrowIfNull(playersProvider);
+		ArgumentNullException.ThrowIfNull(creaturesProvider);
 		ArgumentNullException.ThrowIfNull(rules);
-		_playersProvider = playersProvider;
+		_creaturesProvider = creaturesProvider;
 		_rules = rules;
 	}
 
@@ -20,7 +20,7 @@ public sealed class RegenActivity : BaseActivity
 
 	public override void Run(DateTimeOffset now)
 	{
-		foreach (var player in _playersProvider())
+		foreach (var player in _creaturesProvider().OfType<Player>())
 		{
 			var modifiers = PerkEffectCalculator.CalculateModifiers(player);
 			var stats = CharacterStatsCalculator.Derive(_rules, player.AttributePoints, modifiers);

@@ -1,0 +1,19 @@
+{
+	"id": "hungry-wolf",
+	"name": "hungry wolf",
+	"description": "A gaunt grey wolf with ribs showing through matted fur. It watches the road with pale, hungry eyes.",
+	"level": 3,
+	"maxHealth": 65,
+	"armor": 2,
+	"defense": 4,
+	"minDamage": 5,
+	"maxDamage": 9,
+	"attackIntervalSeconds": 3,
+	"aggroRange": 0,
+	"leashRange": 2,
+	"skills": [
+		{ "skill": "one-handed", "level": 15 },
+		{ "skill": "light-armor", "level": 10 }
+	],
+	"loot": [ "wolf-pelt" ]
+}

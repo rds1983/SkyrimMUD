@@ -15,8 +15,7 @@ public class PerkSystemTests
 		var data = GameDataLoader.Load(dataDirectory.Root);
 		var player = new Player
 		{
-			Name = "Hero",
-			CurrentRoomId = 1
+			Name = "Hero"
 		};
 		player.Perks["weapon-mastery"] = new PlayerPerk(data.Perks["weapon-mastery"], 1);
 		var rankOne = PerkEffectCalculator.CalculateModifiers(player);
@@ -103,7 +102,7 @@ public class PerkSystemTests
 		using var dataDirectory = new TempDataDirectory();
 		dataDirectory.WriteValidGame();
 		var data = GameDataLoader.Load(dataDirectory.Root);
-		var player = new Player { Name = "Hero", CurrentRoomId = 1 };
+		var player = new Player { Name = "Hero" };
 
 		player.Perks["weapon-mastery"] = new PlayerPerk(data.Perks["weapon-mastery"], 0);
 		var zero = PerkEffectCalculator.CalculateModifiers(player);

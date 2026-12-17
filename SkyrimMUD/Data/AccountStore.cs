@@ -139,11 +139,11 @@ public sealed class AccountStore
 		var player = new Player
 		{
 			Name = normalized,
-			CurrentRoomId = _startRoomId,
 			CreatedAtUtc = DateTime.UtcNow,
 			CharacterLevel = _progressionRules.Leveling.StartingLevel,
 			Account = account
 		};
+		player.MoveTo(_rooms[_startRoomId]);
 		RestoreResources(player);
 		SavePlayer(account, player);
 
@@ -173,9 +173,10 @@ public sealed class AccountStore
 		ArgumentNullException.ThrowIfNull(player);
 		player.Validate();
 
-		if (!_rooms.ContainsKey(player.CurrentRoomId))
+		var roomId = player.CurrentRoom?.Id ?? 0;
+		if (!_rooms.ContainsKey(roomId))
 		{
-			throw new GameActionException($"Character '{player.Name}' room {player.CurrentRoomId} does not exist.");
+			throw new GameActionException($"Character '{player.Name}' room {roomId} does not exist.");
 		}
 
 		player.Account = account;
@@ -258,11 +259,14 @@ public sealed class AccountStore
 					continue;
 				}
 
-				if (!_rooms.ContainsKey(player.CurrentRoomId))
+				var roomId = player.CurrentRoom?.Id ?? 0;
+				if (!_rooms.TryGetValue(roomId, out var playerRoom))
 				{
-					errors.Add($"{playerPath}: current room {player.CurrentRoomId} does not exist.");
+					errors.Add($"{playerPath}: current room {roomId} does not exist.");
 					continue;
 				}
+
+				player.MoveTo(playerRoom);
 
 				try
 				{

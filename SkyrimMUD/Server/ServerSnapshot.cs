@@ -5,4 +5,5 @@ public sealed record SessionSnapshot(int TravelerNumber, string Name, int Curren
 public sealed record ServerSnapshot(
 	long ProcessedCommands,
 	IReadOnlyList<SessionSnapshot> Sessions,
-	long RejectedInputs);
+	long RejectedInputs,
+	IReadOnlyList<MobileSnapshot> Mobiles);

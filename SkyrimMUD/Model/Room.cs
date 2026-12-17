@@ -13,4 +13,7 @@ public sealed class Room
 
 	[JsonConverter(typeof(ExitsJsonConverter))]
 	public Dictionary<Direction, Room> Exits { get; set; } = [];
+
+	[JsonConverter(typeof(MobileSpawnsJsonConverter))]
+	public List<MobileSpawnSlot> MobileSpawns { get; set; } = [];
 }

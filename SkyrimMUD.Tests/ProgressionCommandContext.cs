@@ -19,9 +19,9 @@ internal sealed class ProgressionCommandContext : IDisposable
 		Player = new Player
 		{
 			Name = "Hero",
-			CurrentRoomId = Data.Config.StartRoom.Id,
 			CharacterLevel = Data.ProgressionRules.Leveling.StartingLevel
 		};
+		Player.MoveTo(Data.Config.StartRoom);
 		Session.Player = Player;
 		Session.Name = Player.Name;
 		Session.CurrentRoom = Data.Config.StartRoom;

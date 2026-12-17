@@ -1,4 +1,6 @@
+using SkyrimMUD.Activities;
 using SkyrimMUD.Data;
+using SkyrimMUD.Gameplay;
 using SkyrimMUD.Model;
 using SkyrimMUD.Server;
 
@@ -8,6 +10,8 @@ public static class GameContext
 {
 	private static GameData? _gameData;
 	private static AccountStore? _accounts;
+	private static ActivityScheduler? _activities;
+	private static MobileManager? _mobiles;
 	private static MudServer? _server;
 
 	public static GameData GameData
@@ -22,6 +26,18 @@ public static class GameContext
 		set => _accounts = value ?? throw new ArgumentNullException(nameof(value));
 	}
 
+	public static ActivityScheduler Activities
+	{
+		get => _activities ?? throw new InvalidOperationException("GameContext.Activities has not been set.");
+		set => _activities = value ?? throw new ArgumentNullException(nameof(value));
+	}
+
+	public static MobileManager Mobiles
+	{
+		get => _mobiles ?? throw new InvalidOperationException("GameContext.Mobiles has not been set.");
+		set => _mobiles = value ?? throw new ArgumentNullException(nameof(value));
+	}
+
 	public static MudServer Server
 	{
 		get => _server ?? throw new InvalidOperationException("GameContext.Server has not been set.");
@@ -32,6 +48,8 @@ public static class GameContext
 	{
 		_gameData = null;
 		_accounts = null;
+		_activities = null;
+		_mobiles = null;
 		_server = null;
 	}
 }

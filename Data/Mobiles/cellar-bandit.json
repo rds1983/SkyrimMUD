@@ -1,0 +1,19 @@
+{
+	"id": "cellar-bandit",
+	"name": "cellar bandit",
+	"description": "A lean cutthroat in worn leathers, blade drawn and eyes fixed on the ladder.",
+	"level": 4,
+	"maxHealth": 85,
+	"armor": 4,
+	"defense": 6,
+	"minDamage": 6,
+	"maxDamage": 11,
+	"attackIntervalSeconds": 3,
+	"aggroRange": 0,
+	"leashRange": 1,
+	"skills": [
+		{ "skill": "one-handed", "level": 20 },
+		{ "skill": "light-armor", "level": 15 }
+	],
+	"loot": [ "bandit-blade", "bandit-purse" ]
+}

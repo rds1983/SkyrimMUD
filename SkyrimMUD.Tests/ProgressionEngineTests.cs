@@ -23,8 +23,7 @@ public class ProgressionEngineTests
 
 	private static Player CreatePlayer() => new()
 	{
-		Name = "Hero",
-		CurrentRoomId = 1
+		Name = "Hero"
 	};
 
 	[Fact]

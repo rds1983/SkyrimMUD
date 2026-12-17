@@ -14,6 +14,8 @@ public sealed class ActivityScheduler : IDisposable
 		_onError = onError;
 	}
 
+	public DateTimeOffset Now => _timeProvider.GetUtcNow();
+
 	public void AddActivity(BaseActivity activity)
 	{
 		ArgumentNullException.ThrowIfNull(activity);

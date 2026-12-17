@@ -65,13 +65,13 @@ Rules:
   Add a deterministic real-time world tick for cooldowns, regeneration, timed effects, spawning, AI updates, and respawns, with safe startup/shutdown behavior.
   Done when tests use a controllable clock to verify ordering, cooldowns, regeneration, expiration, and clean task shutdown.
 
-- [ ] **T012 — Mobiles, spawning, and AI.**
-  Implement JSON mobile templates and spawn points, including stats, skills, loot hooks, Requiem-inspired static enemy difficulty without player-level scaling, respawn timers, and basic hostile behavior (aggro, pursuit, attacks, leash/reset where appropriate).
-  Done when spawns, respawns, aggro, pursuit, and reset behavior are tested and data validation catches invalid references.
+- [x] **T012 — Mobiles, spawning, and AI.**
+  Implemented JSON mobile templates (one per file under `Data/Mobiles/`), room spawn points, static Requiem-style stats/skills/loot hooks, area-wide repop, hostile aggro, pursuit, attacks, leash resets, and the shared `Creature` base for players and mobiles.
+  Done when spawns, area repop, aggro, pursuit, attacks, leash resets, and invalid references are tested.
 
 - [ ] **T013 — Combat, death, respawn, and kill XP.**
-  Implement real-time combat using tick-based cooldowns with Requiem-inspired lethality: attack commands/auto-attacks, armor and damage mitigation, criticals, stamina-aware attacks, death handling, loot hooks, scarce player recovery, mobile respawn, and XP rewards granted only from killing mobiles. Connect the progression engine to kill rewards.
-  Done when tests cover hit resolution, mitigation, cooldowns, death, respawn, loot handoff, and XP awards, and an integration test completes a kill through the server.
+  Implement player-facing combat commands and real-time combat using tick-based cooldowns with Requiem-inspired lethality: attacks, armor and defense mitigation, criticals, stamina-aware actions, shared `Creature` damage/death handling, hostile attacks integrated with combat, player death and recovery, loot hook handoff, and XP rewards granted only from killing mobiles. Connect the progression engine to kill rewards.
+  Done when tests cover hit resolution, mitigation, cooldowns, player and mobile death, recovery, loot hooks, and XP awards, and an integration test completes a kill through the server.
 
 - [ ] **T014 — Starter town and hunting ground.**
   Build an early playable town area and at least one connected hunting area where mobiles spawn and can be fought, using the new mobile, combat, and progression systems with Requiem-inspired static danger and resource scarcity. Include basic town landmarks and services that later shop, guild, and quest tasks expand, and connect the areas to the starting world so a new character can reach town, fight mobiles, gain XP, and return.

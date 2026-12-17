@@ -17,6 +17,8 @@ public sealed class GameData
 
 	public required IReadOnlyDictionary<string, PerkDefinition> Perks { get; init; }
 
+	public required IReadOnlyDictionary<string, MobileDefinition> Mobiles { get; init; }
+
 	public required IReadOnlyDictionary<string, SkillGroupDefinition> SkillGroups { get; init; }
 
 	public required IReadOnlyDictionary<string, SkillDefinition> Skills { get; init; }

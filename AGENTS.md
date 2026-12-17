@@ -9,7 +9,10 @@ This project is developed by coding agents under developer supervision. Follow t
 - Use C#/.NET 10, NLog, and xUnit.
 - Follow `.editorconfig`: use tabs for indentation in C#, JSON, XML/project files, and documentation code examples.
 - Game data and configuration must be JSON under `Data/`; do not hardcode content that belongs in data.
+- Store process-global singletons in the static `GameContext` class, modeled on AbarimMUD2's `GameContext`, instead of passing them through constructors or keeping parallel static holders.
+- Each mobile template lives in its own JSON file under `Data/Mobiles/`.
 - Load game data in two phases: deserialize all objects first, then resolve references between them.
+- Do not store object IDs where an object reference belongs; store the object instead (for example `Room`, `MobileDefinition`, `SkillDefinition`, `PerkDefinition`) and resolve JSON references during the two-phase loading process.
 - Implement each game command as its own class derived from `BaseCommand`, using `CommandContext` for session and world access.
 - Preserve the six directions: west, east, north, south, up, down.
 - Keep all session and game state mutations on the single main game-loop thread; network threads may only accept connections, queue input, and flush output.

@@ -49,7 +49,7 @@ Character names are 2-20 ASCII letters or digits and are unique across all accou
 
 | Command | Aliases | Behavior |
 | --- | --- | --- |
-| `look` | `l` | Shows the current room name, description, exits, and other characters present. |
+| `look` | `l` | Shows the current room name, description, exits, and other characters and mobiles present. With a target argument, shows the matching creature's name, description, and condition instead. |
 | `west`, `east`, `north`, `south`, `up`, `down` | `w`, `e`, `n`, `s`, `u`, `d` | Moves through the named exit if present. |
 | `say <message>` | | Sends a message to other characters in the same room. |
 | `stats` | `score` | Shows level, XP, level progress, available points, resources, regeneration, attack power, critical chance, armor, defense, allocated attribute points, and resistances (including active perk effects). |
@@ -68,8 +68,9 @@ Command matching is case-insensitive. Exact aliases take priority. Otherwise a u
 
 - A successful move changes the character's current room, notifies other characters in the old room that the character left, notifies characters in the destination room that the character arrived, and sends a room view to the moving character.
 - A blocked or unknown exit does not change room state.
-- A room view contains the room name and description from JSON, the available exits, and the names of other characters in the room.
-- When multiple characters share a room, they appear in session order in room views and movement notifications.
+- A room view contains the room name and description from JSON, the available exits, and the names of other characters and mobiles in the room. The occupants line is omitted when the room has no other characters or mobiles.
+- When multiple characters share a room, they appear in session order in room views and movement notifications; mobiles follow in spawn order.
+- Mobile spawns are present at startup. Empty spawn slots are refilled together when their area's `repopPeriodSeconds` elapses; living mobiles remain. The world tick runs hostile AI: aggro within the template's `aggroRange`, pursuit within `leashRange`, attacks at the configured interval, and leash resets to the home spawn room.
 
 ## Status Prompt
 

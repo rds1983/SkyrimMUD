@@ -118,6 +118,27 @@ internal sealed class TempDataDirectory : IDisposable
 		}
 		""";
 
+	public const string ValidMobile = """
+		{
+			"id": "test-wolf",
+			"name": "test wolf",
+			"description": "A lean wolf with grey fur.",
+			"level": 1,
+			"maxHealth": 50,
+			"armor": 0,
+			"defense": 0,
+			"minDamage": 5,
+			"maxDamage": 5,
+			"attackIntervalSeconds": 3,
+			"aggroRange": 0,
+			"leashRange": 2,
+			"skills": [
+				{ "skill": "one-handed", "level": 5 }
+			],
+			"loot": [ "wolf-pelt" ]
+		}
+		""";
+
 	public const string ValidArea = """
 		{
 			"id": "test-area",
@@ -208,6 +229,11 @@ internal sealed class TempDataDirectory : IDisposable
 		Write("progression-rules.json", ValidProgressionRules);
 		Write("skills.json", ValidSkills);
 		Write("perks.json", ValidPerks);
+	}
+
+	public void WriteValidMobiles()
+	{
+		Write("Mobiles/test-wolf.json", ValidMobile);
 	}
 
 	public void Dispose()

@@ -37,6 +37,36 @@ internal sealed class CommandContext
 		return GameContext.Server.GetOtherOccupants(room, Session);
 	}
 
+	public IReadOnlyList<MobileInstance> GetRoomMobiles(Room room)
+	{
+		return GameContext.Mobiles.GetMobilesInRoom(room);
+	}
+
+	public Creature? FindCreature(string keyword)
+	{
+		if (string.IsNullOrWhiteSpace(keyword))
+		{
+			return null;
+		}
+
+		var creatures = new List<Creature>();
+		if (Session.Player is { } player)
+		{
+			creatures.Add(player);
+		}
+
+		foreach (var occupant in GameContext.Server.GetOtherOccupants(CurrentRoom, Session))
+		{
+			if (occupant.Player is { } occupantPlayer)
+			{
+				creatures.Add(occupantPlayer);
+			}
+		}
+
+		creatures.AddRange(GetRoomMobiles(CurrentRoom));
+		return Creature.FindByKeyword(creatures, keyword);
+	}
+
 	public void TellRoom(Room room, string text)
 	{
 		foreach (var occupant in GameContext.Server.GetOtherOccupants(room, Session))

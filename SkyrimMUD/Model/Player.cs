@@ -3,12 +3,8 @@ using SkyrimMUD.Gameplay;
 
 namespace SkyrimMUD.Model;
 
-public sealed class Player
+public sealed class Player : Creature
 {
-	public string Name { get; set; } = string.Empty;
-
-	public int CurrentRoomId { get; set; }
-
 	public DateTime CreatedAtUtc { get; set; }
 
 	public DateTime? LastLoginAtUtc { get; set; }
@@ -17,6 +13,24 @@ public sealed class Player
 
 	[JsonIgnore]
 	public PlayerResources Resources { get; } = new();
+
+	[JsonIgnore]
+	public override int MaxHealth
+	{
+		get
+		{
+			var modifiers = PerkEffectCalculator.CalculateModifiers(this);
+			var stats = CharacterStatsCalculator.Derive(GameContext.GameData.CharacterRules, AttributePoints, modifiers);
+			return stats.MaxHealth;
+		}
+	}
+
+	[JsonIgnore]
+	public override int CurrentHealth
+	{
+		get => Resources.Health;
+		set => Resources.Health = value;
+	}
 
 	public long Experience { get; set; }
 
@@ -107,7 +121,7 @@ public sealed class Player
 			}
 		}
 
-		if (CurrentRoomId <= 0)
+		if (CurrentRoom is null || CurrentRoom.Id <= 0)
 		{
 			throw new GameActionException($"Character '{Name}' has an invalid current room id.");
 		}

@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using NLog;
 using SkyrimMUD.Activities;
 using SkyrimMUD.Data;
+using SkyrimMUD.Gameplay;
 using SkyrimMUD.Model;
 using SkyrimMUD.Server.Commands;
 using SkyrimMUD.Server.Handlers;
@@ -19,7 +20,6 @@ public sealed class MudServer
 	private readonly int _port;
 	private readonly ILogger _logger;
 	private readonly TimeProvider _timeProvider;
-	private readonly ActivityScheduler _activities;
 	private readonly ConcurrentQueue<TcpClient> _newClients = new();
 	private readonly List<ClientSession> _sessions = [];
 	private readonly List<Task> _cleanupTasks = [];
@@ -27,7 +27,11 @@ public sealed class MudServer
 	private CancellationTokenSource? _acceptCts;
 	private Task? _acceptTask;
 	private volatile bool _stopping;
-	private volatile ServerSnapshot _snapshot = new(0, Array.Empty<SessionSnapshot>(), 0);
+	private volatile ServerSnapshot _snapshot = new(
+		0,
+		Array.Empty<SessionSnapshot>(),
+		0,
+		Array.Empty<MobileSnapshot>());
 	private volatile IPEndPoint? _localEndPoint;
 	private int _nextTravelerNumber;
 	private long _processedCommands;
@@ -44,10 +48,16 @@ public sealed class MudServer
 		_port = port;
 		_logger = logger;
 		_timeProvider = timeProvider ?? TimeProvider.System;
-		_activities = new ActivityScheduler(
+		var activities = new ActivityScheduler(
 			_timeProvider,
 			exception => _logger.Error(exception, "Scheduled world activity failed."));
-		_activities.AddActivity(new RegenActivity(GetOnlinePlayers, Data.CharacterRules));
+		var mobiles = new MobileManager(Data, activities, GetOnlineCreatures);
+		GameContext.Activities = activities;
+		GameContext.Mobiles = mobiles;
+		mobiles.SpawnAll();
+		activities.AddActivity(new RegenActivity(GetOnlineCreatures, Data.CharacterRules));
+		activities.AddActivity(new MobileAiActivity(mobiles));
+		activities.AddActivity(new RespawnActivity(mobiles));
 		GameContext.Server = this;
 		ResolveDefaultPlayer();
 		_commands = CreateCommands();
@@ -100,7 +110,7 @@ public sealed class MudServer
 				AddNewSessions();
 				ProcessInput();
 				CheckIdleTimeouts();
-				_activities.Tick();
+				GameContext.Activities.Tick();
 				FlushOutput();
 				PublishSnapshot();
 				var remaining = Pulse - Stopwatch.GetElapsedTime(started);
@@ -319,7 +329,7 @@ public sealed class MudServer
 			return;
 		}
 
-		player.CurrentRoomId = session.CurrentRoom.Id;
+		player.MoveTo(session.CurrentRoom);
 		try
 		{
 			Accounts.SavePlayer(session.Account, player);
@@ -381,9 +391,8 @@ public sealed class MudServer
 		session.Account = account;
 		session.Player = player;
 		session.Name = player.Name;
-		session.CurrentRoom = Data.Rooms.TryGetValue(player.CurrentRoomId, out var savedRoom)
-			? savedRoom
-			: Data.Config.StartRoom;
+		session.CurrentRoom = player.CurrentRoom ?? Data.Config.StartRoom;
+		player.MoveTo(session.CurrentRoom);
 		_logger.Info(
 			"Client {TravelerNumber} auto-playing DefaultPlayer {Player}.",
 			session.TravelerNumber,
@@ -404,11 +413,11 @@ public sealed class MudServer
 			session.CurrentRoom.Id);
 	}
 
-	private IEnumerable<Player> GetOnlinePlayers()
+	private IEnumerable<Creature> GetOnlineCreatures()
 	{
 		return _sessions
 			.Where(session => session.IsActive && session.Player is not null)
-			.Select(session => session.Player!)
+			.Select(session => (Creature)session.Player!)
 			.ToArray();
 	}
 
@@ -477,7 +486,14 @@ public sealed class MudServer
 			.Where(s => s.IsActive)
 			.Select(s => new SessionSnapshot(s.TravelerNumber, s.Name, s.CurrentRoom.Id))
 			.ToArray();
-		_snapshot = new ServerSnapshot(_processedCommands, sessions, _rejectedInputs);
+		var mobiles = GameContext.Mobiles.Instances
+			.Select(mobile => new MobileSnapshot(
+				mobile.Definition.Id,
+				mobile.CurrentRoom?.Id ?? 0,
+				mobile.CurrentHealth,
+				mobile.Target?.Name))
+			.ToArray();
+		_snapshot = new ServerSnapshot(_processedCommands, sessions, _rejectedInputs, mobiles);
 	}
 
 	private async Task FlushAndDisposeAsync(IClientConnection connection)
@@ -511,7 +527,7 @@ public sealed class MudServer
 	private void Shutdown()
 	{
 		_stopping = true;
-		_activities.Stop();
+		GameContext.Activities.Stop();
 		_acceptCts?.Cancel();
 		_listener?.Stop();
 
@@ -575,7 +591,11 @@ public sealed class MudServer
 		_acceptTask = null;
 		_listener = null;
 		_localEndPoint = null;
-		_snapshot = new ServerSnapshot(_processedCommands, Array.Empty<SessionSnapshot>(), _rejectedInputs);
+		_snapshot = new ServerSnapshot(
+			_processedCommands,
+			Array.Empty<SessionSnapshot>(),
+			_rejectedInputs,
+			Array.Empty<MobileSnapshot>());
 		_logger.Info("Server stopped");
 	}
 }
