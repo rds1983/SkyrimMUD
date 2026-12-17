@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using SkyrimMUD.Gameplay;
+using SkyrimMUD.Server;
 
 namespace SkyrimMUD.Model;
 
@@ -48,6 +49,9 @@ public sealed class Player : Creature
 
 	[JsonIgnore]
 	public Account? Account { get; set; }
+
+	[JsonIgnore]
+	internal ClientSession? Session { get; set; }
 
 	public void Validate()
 	{

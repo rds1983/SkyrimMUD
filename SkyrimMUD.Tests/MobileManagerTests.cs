@@ -2,11 +2,22 @@ using SkyrimMUD.Activities;
 using SkyrimMUD.Data;
 using SkyrimMUD.Gameplay;
 using SkyrimMUD.Model;
+using SkyrimMUD.Server;
 
 namespace SkyrimMUD.Tests;
 
-public class MobileManagerTests
+public class MobileManagerTests : IDisposable
 {
+	public MobileManagerTests()
+	{
+		GameContext.Reset();
+	}
+
+	public void Dispose()
+	{
+		GameContext.Reset();
+	}
+
 	private const string LinearArea = """
 		{
 			"id": "test-area",
@@ -30,7 +41,7 @@ public class MobileManagerTests
 		var player = CreatePlayer(data);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, () => [player], new Random(1));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 
 		mobiles.SpawnAll();
 
@@ -76,7 +87,7 @@ public class MobileManagerTests
 		var player = CreatePlayer(data);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, () => [player], new Random(1));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 
 		mobiles.SpawnAll();
 		Assert.Equal(2, mobiles.Instances.Count);
@@ -104,7 +115,7 @@ public class MobileManagerTests
 		player.MoveTo(data.Rooms[1]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, () => [player], new Random(1));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -136,7 +147,7 @@ public class MobileManagerTests
 		player.MoveTo(data.Rooms[2]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, () => [player], new Random(1));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -172,7 +183,7 @@ public class MobileManagerTests
 		player.MoveTo(data.Rooms[1]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, () => [player], new Random(1));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -205,7 +216,7 @@ public class MobileManagerTests
 		player.MoveTo(data.Rooms[1]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, () => [player], new Random(1));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -226,7 +237,7 @@ public class MobileManagerTests
 		var player = CreatePlayer(data);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, () => [player], new Random(1));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 
@@ -253,33 +264,28 @@ public class MobileManagerTests
 		var data = WriteGame(dataDirectory, aggroRange: 0, leashRange: 2);
 		var player = CreatePlayer(data, "hero1", "Hero");
 		var ally = CreatePlayer(data, "hero2", "Ally");
+		var playerConnection = AttachSession(player, 1, data);
+		var allyConnection = AttachSession(ally, 2, data);
 		player.MoveTo(data.Rooms[2]);
 		ally.MoveTo(data.Rooms[2]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var notifications = new List<(Creature Recipient, string Message)>();
-		var mobiles = new MobileManager(
-			data,
-			scheduler,
-			() => [player, ally],
-			new Random(1),
-			(recipient, message) => notifications.Add((recipient, message)));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
 
 		clock.Advance(TimeSpan.FromSeconds(1));
 		scheduler.Tick();
-		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, player));
-		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, ally));
-		Assert.All(notifications, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Message)));
+		Assert.NotEmpty(playerConnection.Lines);
+		Assert.NotEmpty(allyConnection.Lines);
 
-		notifications.Clear();
+		playerConnection.Lines.Clear();
+		allyConnection.Lines.Clear();
 		clock.Advance(TimeSpan.FromSeconds(1));
 		scheduler.Tick();
-		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, player));
-		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, ally));
-		Assert.All(notifications, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Message)));
+		Assert.NotEmpty(playerConnection.Lines);
+		Assert.NotEmpty(allyConnection.Lines);
 		Assert.Equal(115, player.Resources.Health);
 		Assert.Equal(120, ally.Resources.Health);
 		Assert.Same(player, wolf.Target);
@@ -293,7 +299,7 @@ public class MobileManagerTests
 		var player = CreatePlayer(data);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var mobiles = new MobileManager(data, scheduler, () => [player], new Random(1));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		var candidates = new Creature[] { player, wolf };
@@ -314,17 +320,13 @@ public class MobileManagerTests
 		var data = WriteGame(dataDirectory, aggroRange: 0, leashRange: 2);
 		var target = CreatePlayer(data, "hero1", "Hero");
 		var observer = CreatePlayer(data, "hero2", "Ally");
+		var targetConnection = AttachSession(target, 1, data);
+		var observerConnection = AttachSession(observer, 2, data);
 		target.MoveTo(data.Rooms[2]);
 		observer.MoveTo(data.Rooms[2]);
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		var notifications = new List<(Creature Recipient, string Message)>();
-		var mobiles = new MobileManager(
-			data,
-			scheduler,
-			() => [target, observer],
-			new Random(1),
-			(recipient, message) => notifications.Add((recipient, message)));
+		var mobiles = new MobileManager(data, scheduler, new Random(1));
 		mobiles.SpawnAll();
 		var wolf = Assert.Single(mobiles.Instances);
 		scheduler.AddActivity(new MobileAiActivity(mobiles));
@@ -332,7 +334,8 @@ public class MobileManagerTests
 		clock.Advance(TimeSpan.FromSeconds(1));
 		scheduler.Tick();
 		Assert.Same(target, wolf.Target);
-		notifications.Clear();
+		targetConnection.Lines.Clear();
+		observerConnection.Lines.Clear();
 
 		target.MoveTo(data.Rooms[1]);
 		clock.Advance(TimeSpan.FromSeconds(1));
@@ -340,9 +343,8 @@ public class MobileManagerTests
 
 		Assert.Equal(1, wolf.CurrentRoom?.Id);
 		Assert.Same(target, wolf.Target);
-		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, observer));
-		Assert.Contains(notifications, entry => ReferenceEquals(entry.Recipient, target));
-		Assert.All(notifications, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Message)));
+		Assert.NotEmpty(observerConnection.Lines);
+		Assert.NotEmpty(targetConnection.Lines);
 	}
 
 	private static GameData WriteGame(
@@ -371,7 +373,18 @@ public class MobileManagerTests
 			}
 			""");
 		dataDirectory.Write("world/areas/test-area.json", areaJson);
-		return GameDataLoader.Load(dataDirectory.Root);
+		var data = GameDataLoader.Load(dataDirectory.Root);
+		GameContext.GameData = data;
+		return data;
+	}
+
+	private static TestClientConnection AttachSession(Player player, int travelerNumber, GameData data)
+	{
+		GameContext.GameData = data;
+		var connection = new TestClientConnection();
+		var session = new ClientSession(connection, travelerNumber);
+		session.Player = player;
+		return connection;
 	}
 
 	private static Player CreatePlayer(
@@ -381,6 +394,8 @@ public class MobileManagerTests
 	{
 		var store = new AccountStore(data);
 		var account = store.RegisterAccount(accountName, "secret1");
-		return store.CreatePlayer(account, characterName);
+		var player = store.CreatePlayer(account, characterName);
+		GameContext.RegisterCreature(player);
+		return player;
 	}
 }

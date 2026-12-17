@@ -9,6 +9,7 @@ internal static class Movement
 		var outwardKey = Directions.ToKey(direction);
 		var inwardKey = Directions.ToKey(Directions.Opposite(direction));
 		var from = context.CurrentRoom;
+		var actor = context.Actor;
 
 		if (!from.Exits.TryGetValue(direction, out var destination))
 		{
@@ -16,14 +17,10 @@ internal static class Movement
 			return;
 		}
 
-		context.TellRoom(from, "[gray]" + context.Session.Name + " leaves " + outwardKey + ".[/gray]");
+		context.TellRoom(from, actor, "[gray]" + actor.Name + " leaves " + outwardKey + ".[/gray]");
 		context.CurrentRoom = destination;
-		if (context.Session.Player is { } player)
-		{
-			player.MoveTo(destination);
-		}
-
-		context.TellRoom(destination, "[gray]" + context.Session.Name + " arrives from the " + inwardKey + ".[/gray]");
+		context.TellRoom(destination, actor, "[gray]" + actor.Name + " arrives from the " + inwardKey + ".[/gray]");
+		context.WriteLine("[gray]You go " + outwardKey + ".[/gray]");
 		RoomRenderer.Show(context);
 	}
 }

@@ -13,6 +13,7 @@ public static class GameContext
 	private static ActivityScheduler? _activities;
 	private static MobileManager? _mobiles;
 	private static MudServer? _server;
+	private static readonly List<Creature> Creatures = [];
 
 	public static GameData GameData
 	{
@@ -44,6 +45,34 @@ public static class GameContext
 		set => _server = value ?? throw new ArgumentNullException(nameof(value));
 	}
 
+	public static IReadOnlyList<Creature> GetAllCreatures()
+	{
+		return Creatures;
+	}
+
+	public static IReadOnlyList<Creature> GetRoomCreatures(Room room)
+	{
+		ArgumentNullException.ThrowIfNull(room);
+		return Creatures
+			.Where(creature => ReferenceEquals(creature.CurrentRoom, room))
+			.ToArray();
+	}
+
+	internal static void RegisterCreature(Creature creature)
+	{
+		ArgumentNullException.ThrowIfNull(creature);
+		if (!Creatures.Contains(creature))
+		{
+			Creatures.Add(creature);
+		}
+	}
+
+	internal static void UnregisterCreature(Creature creature)
+	{
+		ArgumentNullException.ThrowIfNull(creature);
+		Creatures.Remove(creature);
+	}
+
 	public static void Reset()
 	{
 		_gameData = null;
@@ -51,5 +80,6 @@ public static class GameContext
 		_activities = null;
 		_mobiles = null;
 		_server = null;
+		Creatures.Clear();
 	}
 }

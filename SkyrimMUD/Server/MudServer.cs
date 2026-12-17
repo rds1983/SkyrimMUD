@@ -51,11 +51,11 @@ public sealed class MudServer
 		var activities = new ActivityScheduler(
 			_timeProvider,
 			exception => _logger.Error(exception, "Scheduled world activity failed."));
-		var mobiles = new MobileManager(Data, activities, GetOnlineCreatures, notify: NotifyCreature);
+		var mobiles = new MobileManager(Data, activities);
 		GameContext.Activities = activities;
 		GameContext.Mobiles = mobiles;
 		mobiles.SpawnAll();
-		activities.AddActivity(new RegenActivity(GetOnlineCreatures, Data.CharacterRules));
+		activities.AddActivity(new RegenActivity(Data.CharacterRules));
 		activities.AddActivity(new MobileAiActivity(mobiles));
 		activities.AddActivity(new RespawnActivity(mobiles));
 		GameContext.Server = this;
@@ -413,39 +413,6 @@ public sealed class MudServer
 			session.CurrentRoom.Id);
 	}
 
-	private void NotifyCreature(Creature creature, string message)
-	{
-		if (creature is not Player player)
-		{
-			return;
-		}
-
-		var session = FindPlayerSession(player);
-		if (session is null)
-		{
-			return;
-		}
-
-		session.SendLine(message);
-		session.Prompt();
-	}
-
-	private IEnumerable<Creature> GetOnlineCreatures()
-	{
-		return _sessions
-			.Where(session => session.IsActive && session.Player is not null)
-			.Select(session => (Creature)session.Player!)
-			.ToArray();
-	}
-
-	internal ClientSession[] GetOtherOccupants(Room room, ClientSession except)
-	{
-		return _sessions
-			.Where(s => s.IsActive && s != except && s.CurrentRoom == room)
-			.OrderBy(s => s.TravelerNumber)
-			.ToArray();
-	}
-
 	private static List<BaseCommand> CreateCommands()
 	{
 		var commands = new List<BaseCommand>
@@ -475,6 +442,7 @@ public sealed class MudServer
 			{
 				SavePlayerState(session);
 				session.StopLogging();
+				session.Player = null;
 				_sessions.RemoveAt(index);
 				_logger.Info(
 					"Client {TravelerNumber} ({RemoteEndPoint}) disconnected as {SessionName}.",
@@ -579,6 +547,7 @@ public sealed class MudServer
 		{
 			SavePlayerState(session);
 			session.StopLogging();
+			session.Player = null;
 			_logger.Info(
 				"Client {TravelerNumber} ({RemoteEndPoint}) disconnected during shutdown as {SessionName}.",
 				session.TravelerNumber,

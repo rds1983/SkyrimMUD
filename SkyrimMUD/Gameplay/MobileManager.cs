@@ -1,5 +1,6 @@
 using SkyrimMUD.Activities;
 using SkyrimMUD.Model;
+using SkyrimMUD.Server.Commands;
 
 namespace SkyrimMUD.Gameplay;
 
@@ -7,26 +8,19 @@ public sealed class MobileManager
 {
 	private readonly GameData _data;
 	private readonly ActivityScheduler _scheduler;
-	private readonly Func<IEnumerable<Creature>> _creaturesProvider;
 	private readonly Random _random;
-	private readonly Action<Creature, string>? _notify;
 	private readonly List<MobileInstance> _instances = [];
+	private readonly AttackCommand _attackCommand;
+	private readonly MoveCommand _moveCommand = new();
 
-	public MobileManager(
-		GameData data,
-		ActivityScheduler scheduler,
-		Func<IEnumerable<Creature>> creaturesProvider,
-		Random? random = null,
-		Action<Creature, string>? notify = null)
+	public MobileManager(GameData data, ActivityScheduler scheduler, Random? random = null)
 	{
 		ArgumentNullException.ThrowIfNull(data);
 		ArgumentNullException.ThrowIfNull(scheduler);
-		ArgumentNullException.ThrowIfNull(creaturesProvider);
 		_data = data;
 		_scheduler = scheduler;
-		_creaturesProvider = creaturesProvider;
 		_random = random ?? Random.Shared;
-		_notify = notify;
+		_attackCommand = new AttackCommand(_random);
 
 		foreach (var area in data.Areas)
 		{
@@ -118,13 +112,14 @@ public sealed class MobileManager
 		mobile.Target = null;
 		mobile.NextAttackAt = null;
 		mobile.CurrentHealth = 0;
+		GameContext.UnregisterCreature(mobile);
 		return true;
 	}
 
 	public void Update(DateTimeOffset now)
 	{
-		var creatures = _creaturesProvider()
-			.Where(creature => creature is not null && creature.IsAlive && creature.IsInWorld)
+		var creatures = GameContext.GetAllCreatures()
+			.Where(creature => creature is Player && creature.IsAlive && creature.IsInWorld)
 			.ToArray();
 
 		foreach (var mobile in _instances.ToArray())
@@ -141,19 +136,19 @@ public sealed class MobileManager
 					|| targetRoom is null
 					|| !IsWithinLeash(mobile, targetRoom))
 				{
-					ResetMobile(mobile, creatures);
+					ResetMobile(mobile);
 					continue;
 				}
 
 				if (ReferenceEquals(mobile.CurrentRoom, targetRoom))
 				{
-					TryAttack(mobile, target, creatures, now);
+					TryAttack(mobile, target, now);
 					continue;
 				}
 
-				if (!TryPursue(mobile, targetRoom, creatures))
+				if (!TryPursue(mobile, targetRoom))
 				{
-					ResetMobile(mobile, creatures);
+					ResetMobile(mobile);
 				}
 
 				continue;
@@ -163,14 +158,7 @@ public sealed class MobileManager
 			if (newTarget is not null)
 			{
 				mobile.Target = newTarget;
-				NotifyRoom(
-					creatures,
-					newTarget,
-					recipient => ReferenceEquals(recipient, newTarget)
-						? "The " + mobile.Name + " notices you."
-						: "The " + mobile.Name + " notices " + newTarget.Name + ".",
-					mobile.CurrentRoom,
-					newTarget.CurrentRoom);
+				NotifyAggro(mobile, newTarget);
 			}
 		}
 	}
@@ -200,7 +188,7 @@ public sealed class MobileManager
 		return best;
 	}
 
-	private bool TryPursue(MobileInstance mobile, Room targetRoom, IReadOnlyList<Creature> creatures)
+	private bool TryPursue(MobileInstance mobile, Room targetRoom)
 	{
 		var fromRoom = mobile.CurrentRoom;
 		var nextRoom = RoomPathfinder.GetNextRoom(fromRoom!, targetRoom);
@@ -215,13 +203,14 @@ public sealed class MobileManager
 			return false;
 		}
 
-		mobile.MoveTo(nextRoom);
-		if (fromRoom is not null)
+		var direction = RoomPathfinder.GetDirection(fromRoom!, nextRoom);
+		if (direction is null)
 		{
-			NotifyMovement(mobile, fromRoom, nextRoom, creatures);
+			return false;
 		}
 
-		return true;
+		ExecuteMobileCommand(mobile, _moveCommand, Directions.ToKey(direction.Value), string.Empty);
+		return ReferenceEquals(mobile.CurrentRoom, nextRoom);
 	}
 
 	private bool IsWithinLeash(MobileInstance mobile, Room targetRoom)
@@ -230,138 +219,117 @@ public sealed class MobileManager
 		return distance is { } value && value <= mobile.Definition.LeashRange;
 	}
 
-	private void TryAttack(MobileInstance mobile, Creature target, IReadOnlyList<Creature> creatures, DateTimeOffset now)
+	private void TryAttack(MobileInstance mobile, Creature target, DateTimeOffset now)
 	{
 		if (mobile.NextAttackAt is { } nextAttackAt && now < nextAttackAt)
 		{
 			return;
 		}
 
-		var definition = mobile.Definition;
-		var damage = _random.Next(definition.MinDamage, definition.MaxDamage + 1);
-		target.TakeDamage(damage);
-		NotifyRoom(
-			creatures,
-			target,
-			recipient => ReferenceEquals(recipient, target)
-				? "The " + mobile.Name + " hits you for " + damage + " damage."
-				: "The " + mobile.Name + " hits " + target.Name + " for " + damage + " damage.",
-			mobile.CurrentRoom);
-
-		mobile.NextAttackAt = now + TimeSpan.FromSeconds(definition.AttackIntervalSeconds);
+		ExecuteMobileCommand(mobile, _attackCommand, "attack", target.Name);
+		mobile.NextAttackAt = now + TimeSpan.FromSeconds(mobile.Definition.AttackIntervalSeconds);
 	}
 
-	private void ResetMobile(MobileInstance mobile, IReadOnlyList<Creature> creatures)
+	private void ResetMobile(MobileInstance mobile)
 	{
 		var oldTarget = mobile.Target;
-		var fromRoom = mobile.CurrentRoom;
 		mobile.Target = null;
 		mobile.NextAttackAt = null;
-		mobile.MoveTo(mobile.HomeRoom);
 		mobile.RestoreHealth();
+
 		if (oldTarget is not null)
 		{
-			NotifyRoom(
-				creatures,
-				oldTarget,
+			NotifyDisengage(mobile, oldTarget);
+		}
+
+		MoveHome(mobile);
+	}
+
+	private void NotifyAggro(MobileInstance mobile, Creature target)
+	{
+		var context = CreateMobileContext(mobile, "notice", target.Name);
+		if (ReferenceEquals(target.CurrentRoom, mobile.CurrentRoom))
+		{
+			context.TellRoom(
+				context.CurrentRoom,
+				mobile,
+				recipient => ReferenceEquals(recipient, target)
+					? "The " + mobile.Name + " notices you."
+					: "The " + mobile.Name + " notices " + target.Name + ".");
+			return;
+		}
+
+		context.SendTo(target, _ => "The " + mobile.Name + " notices you.");
+		context.TellRoom(
+			context.CurrentRoom,
+			mobile,
+			_ => "The " + mobile.Name + " notices " + target.Name + ".");
+		if (target.CurrentRoom is { } targetRoom)
+		{
+			context.TellRoom(
+				targetRoom,
+				target,
+				_ => "The " + mobile.Name + " notices " + target.Name + ".");
+		}
+	}
+
+	private void NotifyDisengage(MobileInstance mobile, Creature oldTarget)
+	{
+		var context = CreateMobileContext(mobile);
+		if (ReferenceEquals(oldTarget.CurrentRoom, mobile.CurrentRoom))
+		{
+			context.TellRoom(
+				context.CurrentRoom,
+				mobile,
 				recipient => ReferenceEquals(recipient, oldTarget)
 					? "The " + mobile.Name + " loses interest in you."
-					: "The " + mobile.Name + " loses interest in " + oldTarget.Name + ".",
-				mobile.CurrentRoom,
-				oldTarget.CurrentRoom);
-		}
-
-		if (fromRoom is not null)
-		{
-			NotifyMovement(mobile, fromRoom, mobile.HomeRoom, creatures);
-		}
-	}
-
-	private void NotifyMovement(
-		MobileInstance mobile,
-		Room fromRoom,
-		Room toRoom,
-		IReadOnlyList<Creature> creatures)
-	{
-		if (ReferenceEquals(fromRoom, toRoom))
-		{
+					: "The " + mobile.Name + " loses interest in " + oldTarget.Name + ".");
 			return;
 		}
 
-		var direction = FindDirection(fromRoom, toRoom);
-		if (direction is { } step)
+		context.SendTo(oldTarget, _ => "The " + mobile.Name + " loses interest in you.");
+		context.TellRoom(
+			context.CurrentRoom,
+			mobile,
+			_ => "The " + mobile.Name + " loses interest in " + oldTarget.Name + ".");
+		if (oldTarget.CurrentRoom is { } targetRoom)
 		{
-			var outward = Directions.ToKey(step);
-			var inward = Directions.ToKey(Directions.Opposite(step));
-			NotifyRoom(
-				creatures,
-				null,
-				_ => "The " + mobile.Name + " leaves " + outward + ".",
-				fromRoom);
-			NotifyRoom(
-				creatures,
-				null,
-				_ => "The " + mobile.Name + " arrives from the " + inward + ".",
-				toRoom);
-			return;
+			context.TellRoom(
+				targetRoom,
+				oldTarget,
+				_ => "The " + mobile.Name + " loses interest in " + oldTarget.Name + ".");
 		}
-
-		NotifyRoom(
-			creatures,
-			null,
-			_ => "The " + mobile.Name + " vanishes.",
-			fromRoom);
-		NotifyRoom(
-			creatures,
-			null,
-			_ => "The " + mobile.Name + " appears.",
-			toRoom);
 	}
 
-	private static Direction? FindDirection(Room fromRoom, Room toRoom)
+	private void MoveHome(MobileInstance mobile)
 	{
-		foreach (var direction in Directions.All)
+		var steps = 0;
+		while (mobile.CurrentRoom is { } currentRoom
+			&& !ReferenceEquals(currentRoom, mobile.HomeRoom)
+			&& steps < 256)
 		{
-			if (fromRoom.Exits.TryGetValue(direction, out var destination)
-				&& ReferenceEquals(destination, toRoom))
+			var nextRoom = RoomPathfinder.GetNextRoom(currentRoom, mobile.HomeRoom);
+			var direction = nextRoom is null ? null : RoomPathfinder.GetDirection(currentRoom, nextRoom);
+			if (direction is null)
 			{
-				return direction;
+				mobile.MoveTo(mobile.HomeRoom);
+				return;
 			}
-		}
 
-		return null;
-	}
-
-	private void NotifyRoom(
-		IReadOnlyList<Creature> creatures,
-		Creature? target,
-		Func<Creature, string> render,
-		params Room?[] rooms)
-	{
-		var recipients = new HashSet<Creature>();
-		if (target is not null)
-		{
-			recipients.Add(target);
-		}
-
-		foreach (var creature in creatures)
-		{
-			var room = creature.CurrentRoom;
-			if (room is not null && rooms.Any(candidate => ReferenceEquals(candidate, room)))
-			{
-				recipients.Add(creature);
-			}
-		}
-
-		foreach (var recipient in recipients)
-		{
-			Notify(recipient, render(recipient));
+			ExecuteMobileCommand(mobile, _moveCommand, Directions.ToKey(direction.Value), string.Empty);
+			steps++;
 		}
 	}
 
-	private void Notify(Creature creature, string message)
+	private CommandContext CreateMobileContext(MobileInstance mobile, string command = "", string argument = "")
 	{
-		_notify?.Invoke(creature, message);
+		return new CommandContext(mobile, command, argument);
+	}
+
+	private void ExecuteMobileCommand(MobileInstance mobile, BaseCommand command, string word, string argument)
+	{
+		var context = CreateMobileContext(mobile, word, argument);
+		command.Execute(context);
 	}
 
 	private MobileInstance SpawnSlot(MobileSpawnSlot slot)
@@ -373,6 +341,7 @@ public sealed class MobileManager
 		var instance = new MobileInstance(slot, definition, room);
 		slot.Instance = instance;
 		_instances.Add(instance);
+		GameContext.RegisterCreature(instance);
 		return instance;
 	}
 }

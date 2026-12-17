@@ -13,6 +13,7 @@ This project is developed by coding agents under developer supervision. Follow t
 - Each mobile template lives in its own JSON file under `Data/Mobiles/`.
 - Load game data in two phases: deserialize all objects first, then resolve references between them.
 - Do not store object IDs where an object reference belongs; store the object instead (for example `Room`, `MobileDefinition`, `SkillDefinition`, `PerkDefinition`) and resolve JSON references during the two-phase loading process.
+- Work with players and mobiles uniformly through the shared `Creature` base class; do not keep parallel code paths for the same behavior when a `Creature`-based path is possible.
 - Implement each game command as its own class derived from `BaseCommand`, using `CommandContext` for session and world access.
 - Preserve the six directions: west, east, north, south, up, down.
 - Keep all session and game state mutations on the single main game-loop thread; network threads may only accept connections, queue input, and flush output.
@@ -24,6 +25,7 @@ This project is developed by coding agents under developer supervision. Follow t
 ## Guidelines
 
 - **Keep `README.md` brief.** Substantive documentation belongs in `Documentation/`, split by audience (Player, Admin). Do not expand the README into a manual.
+- **Do not write filler or implementation trivia in docs.** Include only information readers need to use, operate, or administer the game; omit obvious statements and internal restatements.
 - **Game data is JSON, always.** Do not hardcode areas, mobiles, items, player data, configuration, or other game content in C#. Read and write it through the JSON data layer under `Data/`.
 - **New game content goes in `Data/`** as JSON, following the existing file shapes and naming conventions in that tree.
 - **Every behavior change gets tests.** Add or update xUnit tests in `SkyrimMUD.Tests/`.

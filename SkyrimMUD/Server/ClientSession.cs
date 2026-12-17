@@ -8,6 +8,8 @@ namespace SkyrimMUD.Server;
 internal sealed class ClientSession
 {
 	private bool _promptPending;
+	private Player? _player;
+
 	public ClientSession(IClientConnection connection, int travelerNumber)
 	{
 		Connection = connection;
@@ -36,7 +38,30 @@ internal sealed class ClientSession
 
 	public Account? Account { get; set; }
 
-	public Player? Player { get; set; }
+	public Player? Player
+	{
+		get => _player;
+		set
+		{
+			if (ReferenceEquals(_player, value))
+			{
+				return;
+			}
+
+			if (_player is not null)
+			{
+				_player.Session = null;
+				GameContext.UnregisterCreature(_player);
+			}
+
+			_player = value;
+			if (_player is not null)
+			{
+				_player.Session = this;
+				GameContext.RegisterCreature(_player);
+			}
+		}
+	}
 
 	public PlayerLog? Log { get; private set; }
 

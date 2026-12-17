@@ -7,9 +7,9 @@ internal static class RoomRenderer
 	public static void Show(CommandContext context)
 	{
 		var room = context.CurrentRoom;
-		var names = context.GetOtherOccupants(room)
-			.Select(session => session.Name)
-			.Concat(context.GetRoomMobiles(room).Select(mobile => mobile.Name))
+		var names = context.GetRoomCreatures(room)
+			.Where(creature => !ReferenceEquals(creature, context.Actor))
+			.Select(creature => creature.Name)
 			.ToArray();
 		var exits = new List<string>();
 		foreach (var direction in Directions.All)

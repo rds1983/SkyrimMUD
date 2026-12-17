@@ -8,7 +8,7 @@ internal static class ProgressionCommandSupport
 {
 	public static Player? RequirePlayer(CommandContext context)
 	{
-		if (context.Session.Player is { } player)
+		if (context.Actor is Player player)
 		{
 			return player;
 		}

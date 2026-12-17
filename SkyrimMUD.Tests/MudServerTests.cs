@@ -633,6 +633,7 @@ public class MudServerTests
 			Action<TempDataDirectory>? configure = null,
 			TimeProvider? timeProvider = null)
 		{
+			GameContext.Reset();
 			var dataDirectory = new TempDataDirectory();
 			dataDirectory.WriteValidGame();
 			configure?.Invoke(dataDirectory);
@@ -701,6 +702,7 @@ public class MudServerTests
 			await StopAsync();
 			_cancellation.Dispose();
 			_dataDirectory.Dispose();
+			GameContext.Reset();
 		}
 
 		private async Task WaitUntilAsync(Func<bool> predicate, string failureMessage)

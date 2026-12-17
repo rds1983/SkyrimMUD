@@ -28,7 +28,7 @@ internal abstract class BaseCommand
 	{
 		ArgumentNullException.ThrowIfNull(context);
 		ExecuteCore(context);
-		context.Session.Prompt();
+		context.Session?.Prompt();
 	}
 
 	protected abstract void ExecuteCore(CommandContext context);

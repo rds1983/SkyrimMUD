@@ -18,6 +18,22 @@ public static class RoomPathfinder
 		return TryFindPath(from, to, out _, out var nextRoom) ? nextRoom : null;
 	}
 
+	public static Direction? GetDirection(Room from, Room to)
+	{
+		ArgumentNullException.ThrowIfNull(from);
+		ArgumentNullException.ThrowIfNull(to);
+		foreach (var direction in Directions.All)
+		{
+			if (from.Exits.TryGetValue(direction, out var destination)
+				&& ReferenceEquals(destination, to))
+			{
+				return direction;
+			}
+		}
+
+		return null;
+	}
+
 	private static bool TryFindPath(Room from, Room to, out int distance, out Room? nextRoom)
 	{
 		distance = 0;

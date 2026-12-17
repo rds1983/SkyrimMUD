@@ -9,6 +9,7 @@ internal sealed class ProgressionCommandContext : IDisposable
 {
 	public ProgressionCommandContext()
 	{
+		GameContext.Reset();
 		DataDirectory = new TempDataDirectory();
 		DataDirectory.WriteValidGame();
 		Data = GameDataLoader.Load(DataDirectory.Root);
@@ -48,5 +49,6 @@ internal sealed class ProgressionCommandContext : IDisposable
 	public void Dispose()
 	{
 		DataDirectory.Dispose();
+		GameContext.Reset();
 	}
 }

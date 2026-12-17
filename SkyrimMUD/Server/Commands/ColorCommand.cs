@@ -10,7 +10,12 @@ internal sealed class ColorCommand : BaseCommand
 
 	protected override void ExecuteCore(CommandContext context)
 	{
-		var connection = context.Session.Connection;
+		if (context.Session is not { } session)
+		{
+			return;
+		}
+
+		var connection = session.Connection;
 		connection.SupportsColor = !connection.SupportsColor;
 		context.WriteLine(connection.SupportsColor
 			? "[green]Color enabled.[/green]"

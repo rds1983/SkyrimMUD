@@ -4,8 +4,17 @@ using SkyrimMUD.Model;
 
 namespace SkyrimMUD.Tests;
 
-public class ActivitySchedulerTests
+public class ActivitySchedulerTests : IDisposable
 {
+	public ActivitySchedulerTests()
+	{
+		GameContext.Reset();
+	}
+
+	public void Dispose()
+	{
+		GameContext.Reset();
+	}
 	[Fact]
 	public void Scheduled_cooldown_runs_once_when_due()
 	{
@@ -177,10 +186,12 @@ public class ActivitySchedulerTests
 		player.Resources.Health = 60;
 		player.Resources.Magicka = 70;
 		player.Resources.Stamina = 80;
+		GameContext.GameData = data;
+		GameContext.RegisterCreature(player);
 
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		scheduler.AddActivity(new RegenActivity(() => [player], data.CharacterRules));
+		scheduler.AddActivity(new RegenActivity(data.CharacterRules));
 
 		scheduler.Tick();
 		Assert.Equal(60, player.Resources.Health);
@@ -222,10 +233,12 @@ public class ActivitySchedulerTests
 		var player = store.CreatePlayer(account, "Adventurer");
 		player.Perks["destruction-mastery"] = new PlayerPerk(data.Perks["destruction-mastery"], 1);
 		player.Resources.Magicka = 50;
+		GameContext.GameData = data;
+		GameContext.RegisterCreature(player);
 
 		var clock = new ManualTimeProvider();
 		using var scheduler = new ActivityScheduler(clock);
-		scheduler.AddActivity(new RegenActivity(() => [player], data.CharacterRules));
+		scheduler.AddActivity(new RegenActivity(data.CharacterRules));
 
 		clock.Advance(TimeSpan.FromSeconds(30));
 		scheduler.Tick();

@@ -19,7 +19,8 @@ internal sealed class SayCommand : BaseCommand
 		var message = "'" + context.Argument + "'";
 		context.TellRoom(
 			context.CurrentRoom,
-			"[boldcyan]" + context.Session.Name + "[/boldcyan] says, [cyan]" + message + "[/cyan]");
+			context.Actor,
+			"[boldcyan]" + context.Actor.Name + "[/boldcyan] says, [cyan]" + message + "[/cyan]");
 		context.WriteLine("[gray]You say,[/gray] [cyan]" + message + "[/cyan]");
 	}
 }
